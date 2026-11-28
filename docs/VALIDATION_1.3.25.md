@@ -15,3 +15,7 @@ configuration and generating its replacement proposals.
 Prior full application validation: [v1.3.24](VALIDATION_1.3.24.md).
 
 Local result: 36 focused tests passed across the launcher, CLI and release-update suites. YAML assertions and Python compilation passed.
+
+The first hosted browser run caught an intermittently observed ARIA issue on the service-status container. It now has an explicit group role for its accessible label. Browser validation is repeated; no rule is suppressed.
+
+After the ARIA correction, the integrated browser workflow passed all 52 accessibility/theme/viewport cases, 138 local links, keyboard/navigation checks and the MCP approval/revocation journey. Dependabot generated grouped Python PR #9, containing all five prior Python proposals; those individual PRs and branches closed automatically. One Actions proposal (#3) remains. Security updates and alerts remain enabled.

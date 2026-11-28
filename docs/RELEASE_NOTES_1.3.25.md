@@ -11,3 +11,5 @@ and active training are untouched; the published stable release remains v1.3.24.
 
 See [dependency policy](DEPENDENCY_UPDATES.md) and
 [focused validation](VALIDATION_1.3.25.md). This is not a new stable publication.
+
+Verification also corrected the service-status container's missing ARIA group role, preserving its label and controls.
