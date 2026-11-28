@@ -107,14 +107,14 @@ if __name__ == "__main__":
 
 class NavigationDisclosureTests(unittest.TestCase):
     def test_account_menu_replaces_primary_settings_about_and_hardware(self):
-        primary=(ROOT/'templates/_admin_navigation.html').read_text()
-        account=(ROOT/'templates/_account_menu.html').read_text()
+        primary=(ROOT/'templates/_admin_navigation.html').read_text(encoding="utf-8")
+        account=(ROOT/'templates/_account_menu.html').read_text(encoding="utf-8")
         for path in ('/settings','/about','/hardware'):
             self.assertNotIn(f'href="{path}"',primary)
         self.assertLess(account.index('href="/settings"'),account.index('href="/about"'))
         self.assertIn('id="account-logout"',account)
         for template in ('index','training','training_activity','observability','about'):
-            page=(ROOT/f'templates/{template}.html').read_text()
+            page=(ROOT/f'templates/{template}.html').read_text(encoding="utf-8")
             self.assertLess(page.index('_account_menu.html'),page.index('id="theme-toggle"'))
 
     def test_statistics_sections_and_stream_start_closed(self):
@@ -124,17 +124,17 @@ class NavigationDisclosureTests(unittest.TestCase):
             def handle_starttag(self,tag,attrs):
                 attrs=dict(attrs)
                 if tag=='details' and attrs.get('id'):self.items[attrs['id']]=attrs
-        parser=Details();parser.feed((ROOT/'templates/observability.html').read_text())
+        parser=Details();parser.feed((ROOT/'templates/observability.html').read_text(encoding="utf-8"))
         for name in ('metrics','series','lifecycle','logs','audit','retention','report','siem'):
             self.assertNotIn('open',parser.items[f'obs-{name}-section'])
-        parser.feed((ROOT/'templates/training_activity.html').read_text())
+        parser.feed((ROOT/'templates/training_activity.html').read_text(encoding="utf-8"))
         self.assertNotIn('open',parser.items['activity-event-stream'])
 
     def test_workspace_links_removed_and_settings_cards_match_content_order(self):
-        page=(ROOT/'templates/training.html').read_text()
+        page=(ROOT/'templates/training.html').read_text(encoding="utf-8")
         self.assertNotIn('Continue to ML Training',page)
         self.assertNotIn('Collect and review samples in Detection',page)
-        page=(ROOT/'templates/index.html').read_text()
+        page=(ROOT/'templates/index.html').read_text(encoding="utf-8")
         ids=('enrollment-settings','daksh-settings','engine-settings','system-settings','api-mcp-settings','model-enrichment')
         self.assertEqual(sorted(ids,key=lambda id:page.index(f'href="#{id}"')),list(ids))
         self.assertEqual(sorted(ids,key=lambda id:page.index(f'id="{id}"')),list(ids))

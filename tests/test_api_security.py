@@ -2734,7 +2734,7 @@ class ApiSecurityTests(unittest.TestCase):
         from sample_storage import SampleStorage
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/'samples.db'
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 db.execute('CREATE TABLE ml_samples(id INTEGER PRIMARY KEY,created_at TEXT,camera_token TEXT,suggested_label TEXT,confirmed_label TEXT,review_state TEXT,bbox TEXT,confidence REAL,source_time_seconds REAL,image BLOB)')
                 db.execute("INSERT INTO ml_samples VALUES(1,'2026-11-28T00:00:00+00:00','private','car',NULL,'pending','box',0.8,NULL,?)",(b'image',))
             manager=SampleStorage(path,Path(directory));lock=threading.Lock()
@@ -2757,7 +2757,7 @@ class ApiSecurityTests(unittest.TestCase):
                     time.sleep(.01)
                 self.assertEqual(job['status'],'complete',job);self.assertEqual(job['removed_samples'],1)
                 self.assertEqual(self.client.get('/api/admin/ml/samples/storage/jobs/'+job_id).status_code,401)
-                with sqlite3.connect(path) as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM ml_samples').fetchone()[0],0)
+                with closing(sqlite3.connect(path)) as db, db:self.assertEqual(db.execute('SELECT COUNT(*) FROM ml_samples').fetchone()[0],0)
 
     def test_sample_transfer_mcp_requires_private_read_delete_and_sensitive_approval(self):
         params={'after':'2026-11-28T00:00:00Z','before':'2026-11-29T00:00:00Z','preview_token':'fixture-preview','confirm_count':1,'volume_id':'a'*24}

@@ -1,3 +1,4 @@
+from contextlib import closing
 import sqlite3
 import tempfile
 import unittest
@@ -10,7 +11,7 @@ Disk=namedtuple('Disk','total used free')
 class StorageTests(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name);self.db=self.root/'app.db'
-  with sqlite3.connect(self.db) as db:
+  with closing(sqlite3.connect(self.db)) as db, db:
    db.execute('CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)');db.execute('CREATE TABLE ml_samples(image BLOB)');db.executemany('INSERT INTO ml_samples VALUES(?)',[(b'x'*100,)]*3)
   self.policy=StoragePolicy(self.db,self.root)
   self.disk=patch('storage_limits.shutil.disk_usage',return_value=Disk(10**10,0,10**9));self.disk.start();self.addCleanup(self.disk.stop)
@@ -34,7 +35,7 @@ class StorageTests(unittest.TestCase):
   for bad in [True,2.5,'10',0,-1]:
    with self.assertRaises(StorageLimitError):self.policy.save(bad,100_000_000)
   self.policy.save(3,100_000_000)
-  with sqlite3.connect(self.db) as db:
+  with closing(sqlite3.connect(self.db)) as db, db:
    cursor=db.execute(f'INSERT INTO ml_samples(image) SELECT ? WHERE (SELECT COUNT(*) FROM ml_samples)<{SAMPLE_LIMIT_SQL}',(b'new',));self.assertEqual(cursor.rowcount,0)
  def test_actual_writes_are_blocked_at_budget_and_hardlinks_count_once(self):
   self.policy.save(3,100_000_000)

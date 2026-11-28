@@ -8,7 +8,7 @@ proof that software has no defects, or a claim about untested hardware.
 
 | Gate | Evidence/result |
 | --- | --- |
-| Python functionality/security/contracts | 445 tests passed in 36.376 seconds; isolated temporary databases and synthetic assets. |
+| Python functionality/security/contracts | 445 tests passed in 36.858 seconds; isolated temporary databases and synthetic assets. |
 | JavaScript behavior | 32 tests passed, none failed or skipped. |
 | Official MCP SDK host | Two real stdio-host tests passed, including permission denial, human-approval retry, exact-body matching, replay protection, tool discovery and resource/health access. |
 | Browser workflow | 13 pages; navigation, creator links, keyboard focus, MCP Settings approval/revocation and mobile overflow checks passed. |
@@ -98,3 +98,13 @@ Linux CUDA and all Apple accelerator/thermal configurations are not certified by
 these tests. Existing model accuracy and completed training metrics are not
 changed by a UI release. A dependency audit cannot guarantee absence of unknown
 vulnerabilities. Staging's fixed password must not be used for public deployment.
+
+## Hosted Windows follow-up
+
+The first candidate run (46180206028) passed seven jobs but failed Windows unit
+checks. Logs identified a real archive-transfer defect (`fsync` on a read-only
+Windows descriptor), plus test-fixture SQLite handles left open and source files
+read using the Windows default code page. The release fixes the archive descriptor
+and makes fixture closure/UTF-8 explicit; no failing test is disabled. Stable
+publication waits for a fresh full matrix. The final passing run is linked in
+the GitHub release notes.

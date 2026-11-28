@@ -32,6 +32,7 @@ service or restart a detector-training job automatically.
 | Documentation links | Restricted in-app routes serve the linked Daksh and Project bundle guides; license routing remains available. | Fix guide links that returned 404 during the release crawl. |
 | Accessibility | Contrast corrections in both themes, readable native file controls and a keyboard-focusable participants table. | Address issues found by the release browser audit. |
 | Security reconciliation | Preserve main-branch request-body limits, defused XML parsing, fixed dataset revision, verified Windows tunnel download and bounded Syslog TLS shutdown. | Avoid losing security fixes when consolidating divergent development history. |
+| Windows portability | Archive fsync uses a writable descriptor; test fixtures close SQLite handles and read Unicode source as UTF-8. | Correct the transfer failure and Windows-only test failures caught by hosted CI. |
 | Verification | Restore cross-platform, official MCP-host, browser and production CPU-container CI; add pinned axe/Playwright browser audits. | Make the release gates repeatable rather than relying only on manual inspection. |
 
 ## Upgrade

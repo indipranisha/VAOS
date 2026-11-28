@@ -18,7 +18,7 @@ class ReleaseRuntimeTests(unittest.TestCase):
             self.assertFalse(guardian_alive(123))
 
     def test_batch_callbacks_advance_and_reset_on_resumed_epoch(self):
-        source = ast.parse(Path(__file__).resolve().parents[1].joinpath('main.py').read_text())
+        source = ast.parse(Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding="utf-8"))
         callback = next(n for n in ast.walk(source) if isinstance(n, ast.FunctionDef) and n.name == 'update_batch')
         # Execute the actual counter prefix, before loader/telemetry dependencies.
         prefix = []

@@ -4,7 +4,7 @@
   "timezone": "Asia/Kolkata",
   "python": {
     "passed": 445,
-    "seconds": 36.376
+    "seconds": 36.858
   },
   "javascript": {
     "passed": 32,
@@ -63,5 +63,6 @@
   "python_dependency_audit": {
     "packages": 83,
     "known_advisories": 0
-  }
+  },
+  "windows_follow_up": "Writable archive flush handle; fixture SQLite closure and explicit UTF-8; full matrix rerun required."
 }

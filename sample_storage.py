@@ -194,7 +194,8 @@ class SampleStorage:
             if max(allocated.st_size,getattr(allocated,'st_blocks',0)*512)>external_budget or shutil.disk_usage(folder).free<external_free//4:
                 raise SampleStorageError('External storage headroom changed or archive exceeded its space budget. Local samples were retained.')
             self.verify_archive(temporary,selection,progress)
-            with temporary.open('rb') as file:os.fsync(file.fileno())
+            # Windows FlushFileBuffers requires a writable descriptor.
+            with temporary.open('r+b') as file:os.fsync(file.fileno())
             # Recheck the mount before committing the file and before removing any local row.
             if mount.stat().st_dev!=device or folder.stat().st_dev!=device:raise SampleStorageError('External storage was disconnected. Local samples were not removed.')
             os.replace(temporary,final);temporary=None
