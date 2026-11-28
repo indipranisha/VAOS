@@ -1,4 +1,4 @@
-# VAOS 1.3.24
+# VAOS 1.3.25
 
 Stable release: [v1.3.24](https://github.com/indipranisha/VAOS/releases/tag/v1.3.24). [Release notes](docs/RELEASE_NOTES_1.3.24.md) · [Validation and limits](docs/VALIDATION_1.3.24.md).
 
@@ -125,7 +125,7 @@ For staging, launch with `VAOS_ENV=staging ./.venv/bin/python start_vaos.py --da
 
 VAOS checks published stable GitHub releases and shows a dismissible update notice. About includes release notes, issue reporting and a manual check. Installation remains manual in this first stage. See [software update behavior](docs/SOFTWARE_UPDATES.md) for offline handling, opt-out and safe upgrade guidance.
 
-Current source and stable documentation: **1.3.24**. See the [knowledgebase](docs/KNOWLEDGEBASE.md), [release notes](docs/RELEASE_NOTES_1.3.24.md) and [validation record](docs/VALIDATION_1.3.24.md).
+Published stable documentation: **1.3.24**. Current source configuration: **1.3.25**. See the [knowledgebase](docs/KNOWLEDGEBASE.md), [release notes](docs/RELEASE_NOTES_1.3.24.md) and [validation record](docs/VALIDATION_1.3.24.md).
 
 This release consolidates the Detection and training workspace improvements,
 Daksh engine controls and supervision fixes, configurable storage and verified
@@ -145,3 +145,5 @@ UI navigation and browser-account update: [1.3.10 source notes](docs/RELEASE_NOT
 [Sample storage manager](docs/SAMPLE_STORAGE.md): preview a day, hour or range; delete selected records or archive them to attached external storage after verification.
 
 [API/MCP coverage](docs/API_MCP_FEATURES.md): 30 tools, compact diagnostics/review/training endpoints, scoped storage controls and permission discovery.
+
+Source configuration 1.3.25 groups routine dependency updates into one Python and one Actions proposal. Security updates remain separate. See [dependency policy](docs/DEPENDENCY_UPDATES.md). The published stable release remains v1.3.24.

@@ -1,4 +1,4 @@
-# VAOS knowledgebase — 1.3.24
+# VAOS knowledgebase — 1.3.25
 
 See [release notes](RELEASE_NOTES_1.3.24.md) for current behavior and upgrade requirements.
 
@@ -46,3 +46,7 @@ Storage configuration: see [Storage and sample limits](STORAGE.md) for Settings 
 ## 1.3.24 release validation
 
 The release reconciles previous main-branch upload/XML/Windows supply-chain protections, fixes Daksh guardian and batch-progress regressions, and adds a repeatable 52-case accessibility/links audit. See [release notes](RELEASE_NOTES_1.3.24.md) and [validation boundaries](VALIDATION_1.3.24.md). Staging credentials remain local-only. Updating source does not restart running services.
+
+## Source configuration 1.3.25
+
+Routine dependency updates are grouped to reduce branch clutter; security updates remain independent. See [dependency policy](DEPENDENCY_UPDATES.md), [configuration notes](RELEASE_NOTES_1.3.25.md) and [focused validation](VALIDATION_1.3.25.md). The published stable release remains v1.3.24.

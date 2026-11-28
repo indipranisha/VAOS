@@ -68,3 +68,7 @@ Storage configuration: see [Storage and sample limits](STORAGE.md) for Settings 
 [Time-based sample deletion and verified external transfer](SAMPLE_STORAGE.md) are available from Settings → Storage.
 
 [API/MCP recent-feature coverage](API_MCP_FEATURES.md) documents 30 tools, compact endpoints, the Storage permission group and upgrade requirements.
+
+## Source configuration 1.3.25
+
+Routine dependency updates are grouped to reduce branch clutter; security updates remain independent. See [dependency policy](DEPENDENCY_UPDATES.md), [configuration notes](RELEASE_NOTES_1.3.25.md) and [focused validation](VALIDATION_1.3.25.md). The published stable release remains v1.3.24.
