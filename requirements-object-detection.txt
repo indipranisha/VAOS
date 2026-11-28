@@ -17,5 +17,5 @@ seaborn>=0.11
 py-cpuinfo>=5.0
 filelock>=3.12
 packaging>=20.0
-huggingface_hub>=0.30,<2
+huggingface_hub>=2.4.0,<3
 truststore>=0.9
