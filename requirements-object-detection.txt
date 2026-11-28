@@ -2,7 +2,7 @@ matplotlib>=3.3.0
 pillow>=7.1.2
 PyYAML>=5.3.1
 requests>=2.23.0
-scipy>=1.4.1
+scipy>=1.15.3
 psutil>=5.8.0
 polars>=0.20.0
 # Ultralytics is installed with --no-deps so it cannot replace VAOS's
