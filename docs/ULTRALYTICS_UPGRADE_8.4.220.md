@@ -76,3 +76,5 @@ or auto-installed during testing.
 Sources:
 - https://pypi.org/project/ultralytics/8.4.220/
 - https://github.com/ultralytics/ultralytics/releases/tag/v8.4.220
+
+Hosted result: all eight [compatibility gates passed](https://github.com/indipranisha/VAOS/actions/runs/46184679746), including the fresh CPU train/resume/calibration probe and built-image package audit. The live Mac environment remains unchanged.

@@ -30,5 +30,20 @@
   "wheel_sha256": "c5368c14600e043781354b8223b53d8ff5fcd65b350c843188203c29e39b0b06",
   "new_wheel_known_advisories": 0,
   "active_environment": "unchanged at 8.4.183 while MPS training runs",
-  "local_calibration": "guarded by insufficient available memory; fresh CPU container probe required"
+  "local_calibration": "guarded by insufficient available memory; fresh CPU container probe required",
+  "hosted": {
+    "tested_code_commit": "08c1ab3ae028fde3af3c3920befaa3969b61a671",
+    "workflow": "https://github.com/indipranisha/VAOS/actions/runs/46184679746",
+    "jobs_passed": 8,
+    "cpu_image": {
+      "ultralytics": "8.4.220",
+      "opencv": "4.14.0",
+      "torch": "2.15.0+cpu",
+      "resumed_final_epoch": 2,
+      "calibration_records": 1,
+      "weights_unchanged": true,
+      "threads": 1,
+      "known_python_advisories": 0
+    }
+  }
 }
