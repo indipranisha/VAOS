@@ -28,6 +28,23 @@ The launcher starts both services on loopback, opens the dashboard, writes logs 
 
 The base web requirements intentionally do not install PyTorch or download model weights. Install a PyTorch/torchvision build appropriate for the OS, Python and accelerator using the official [PyTorch selector](https://pytorch.org/get-started/locally/). Then install the repository's object-detection requirements. Check available devices in VAOS before starting a job. CPU fallback is available; CUDA and Apple MPS selection depend on the installed runtime reporting the device as available. Model downloads, training time, disk use, and memory needs depend on the model and dataset.
 
+### Validated Ultralytics pin
+
+The detector build uses **Ultralytics 8.4.220**. After choosing a compatible
+PyTorch/torchvision build and **after active jobs finish**, install:
+
+```sh
+python -m pip install -r requirements-object-detection.txt
+python -m pip install --no-deps "ultralytics==8.4.220"
+```
+
+Keep `opencv-contrib-python-headless`; a default Ultralytics dependency install
+can introduce a conflicting OpenCV wheel and remove VAOS's `cv2.face` support.
+Do not upgrade a shared environment while a service or training worker uses it.
+The source pin does not replace packages already imported by running services.
+See [upgrade validation](ULTRALYTICS_UPGRADE_8.4.220.md) for measured compatibility
+and the remaining native accelerator validation limits.
+
 ## Production container setup
 
 The included Docker Compose setup targets Linux with Docker Engine/Compose and Caddy. Follow the production section in the [main README](../README.md): set distinct administrator/camera hostnames and strong secrets in an untracked `production.env`; protect the admin hostname behind a VPN or equivalent access policy; and persist the `vaos-data` volume. The base image uses CPU PyTorch. GPU deployment needs NVIDIA Container Toolkit and an explicitly selected compatible CUDA wheel. Keep a tested backup before upgrades. `docker compose down` keeps the volume; avoid `down --volumes` unless deleting all stored VAOS data is intended.

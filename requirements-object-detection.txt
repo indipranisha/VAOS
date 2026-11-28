@@ -7,10 +7,10 @@ psutil>=5.8.0
 polars>=0.20.0
 # Ultralytics is installed with --no-deps so it cannot replace VAOS's
 # opencv-contrib-python-headless package with a competing cv2 distribution.
-# Keep its other runtime dependencies explicit here.
-ultralytics-thop>=2.2.3
+# Keep its other runtime dependencies explicit here (Ultralytics 8.4.220).
+ultralytics-thop>=2.2.4
 nvidia-ml-py>=12.0.0
-ultralytics-platform>=0.1.45; python_version >= "3.11"
+ultralytics-platform>=0.1.102; python_version >= "3.11"
 tqdm>=4.64
 pandas>=1.1,<4.0
 seaborn>=0.11

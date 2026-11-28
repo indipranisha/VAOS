@@ -231,11 +231,13 @@ try {
   }
   if ($torchReady) {
     & $python -c 'import matplotlib, PIL, yaml, requests, scipy, psutil, polars, ultralytics_thop, tqdm, pandas, seaborn, cpuinfo, filelock, packaging; from ultralytics import YOLO'
-    if ($LASTEXITCODE -ne 0) {
-      Write-Host 'Installing optional YOLO26 packages (first setup only)...'
+    $detectorImportOk = $LASTEXITCODE -eq 0
+    $detectorVersionOk = (& $python -m pip show ultralytics 2>$null | Select-String -Pattern '^Version: 8\.4\.220$')
+    if (-not $detectorImportOk -or -not $detectorVersionOk) {
+      Write-Host 'Installing the validated optional YOLO26 runtime (Ultralytics 8.4.220)...'
       & $python -m pip install --disable-pip-version-check --timeout 30 --retries 2 -r (Join-Path $PSScriptRoot 'requirements-object-detection.txt')
       if ($LASTEXITCODE -eq 0) {
-        & $python -m pip install --disable-pip-version-check --timeout 30 --retries 2 --no-deps 'ultralytics==8.4.183'
+        & $python -m pip install --disable-pip-version-check --timeout 30 --retries 2 --no-deps 'ultralytics==8.4.220'
         if ($LASTEXITCODE -eq 0) { & $python -c 'from ultralytics import YOLO'; if ($LASTEXITCODE -ne 0) { $torchReady = $false } }
         else { $torchReady = $false }
       } else { $torchReady = $false }

@@ -33,6 +33,14 @@ jobs:
         run: python -m py_compile api_contracts.py sample_storage.py storage_limits.py browser_sessions.py daksh_ai.py daksh_history.py daksh_runtime.py daksh_schemas.py daksh_worker.py main.py camera_service.py mcp_server.py hardware_intelligence.py runtime_compat.py tracking_rules.py project_bundles.py project_metadata.py start_vaos.py
       - name: Check portable local launcher usage
         run: python start_vaos.py --help
+      - name: Parse the Windows launcher
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vaosParseTokens = $null
+          $vaosParseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'start_windows.ps1'), [ref]$vaosParseTokens, [ref]$vaosParseErrors) | Out-Null
+          if ($vaosParseErrors.Count) { throw ($vaosParseErrors | Out-String) }
       - name: Run isolated API/security contract tests
         run: python -m unittest discover -s tests -v
       - uses: actions/setup-node@v6

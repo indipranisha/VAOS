@@ -51,11 +51,11 @@ class ContainerSourceManifestTests(unittest.TestCase):
         base = (PROJECT_ROOT / "requirements.txt").read_text(encoding="utf-8")
         dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
 
-        self.assertIn("ultralytics-thop>=2.2.3", detection)
+        self.assertIn("ultralytics-thop>=2.2.4", detection)
         self.assertIn("nvidia-ml-py>=12.0.0", detection)
-        self.assertIn('ultralytics-platform>=0.1.45; python_version >= "3.11"', detection)
+        self.assertIn('ultralytics-platform>=0.1.102; python_version >= "3.11"', detection)
         self.assertIn("opencv-contrib-python-headless", base)
-        self.assertIn('--no-deps "ultralytics==8.4.183"', dockerfile)
+        self.assertIn('--no-deps "ultralytics==8.4.220"', dockerfile)
 
 
     def test_dockerfile_upgrades_the_vulnerable_base_setuptools_after_dependencies(self):
@@ -64,7 +64,7 @@ class ContainerSourceManifestTests(unittest.TestCase):
         self.assertIn(upgrade, dockerfile)
         self.assertGreater(
             dockerfile.index(upgrade),
-            dockerfile.index('--no-deps "ultralytics==8.4.183"'),
+            dockerfile.index('--no-deps "ultralytics==8.4.220"'),
             "the setuptools security floor must be applied after application/detector packages",
         )
 

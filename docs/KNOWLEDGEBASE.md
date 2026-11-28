@@ -1,4 +1,4 @@
-# VAOS knowledgebase — 1.3.25
+# VAOS knowledgebase — 1.3.26
 
 See [release notes](RELEASE_NOTES_1.3.24.md) for current behavior and upgrade requirements.
 
@@ -50,3 +50,7 @@ The release reconciles previous main-branch upload/XML/Windows supply-chain prot
 ## Source configuration 1.3.25
 
 Routine dependency updates are grouped to reduce branch clutter; security updates remain independent. See [dependency policy](DEPENDENCY_UPDATES.md), [configuration notes](RELEASE_NOTES_1.3.25.md) and [focused validation](VALIDATION_1.3.25.md). The published stable release remains v1.3.24.
+
+## Ultralytics compatibility update — source 1.3.26
+
+The next detector installation is pinned to 8.4.220. See [upgrade behavior and evidence](ULTRALYTICS_UPGRADE_8.4.220.md), [source notes](RELEASE_NOTES_1.3.26.md) and [validation](VALIDATION_1.3.26.md). Active training keeps its existing environment until a safe maintenance window.

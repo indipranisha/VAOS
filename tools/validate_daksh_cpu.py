@@ -19,6 +19,9 @@ def main():
   import yaml
   import ultralytics
   from ultralytics import YOLO
+  import ultralytics.utils.torch_utils as torch_utils
+  # select_device resets torch threads from this upstream constant.
+  torch_utils.NUM_THREADS=1
   tiny=root/'tiny.yaml';tiny.write_text(yaml.safe_dump({'nc':1,'backbone':[[-1,1,'Conv',[8,3,2]],[-1,1,'Conv',[16,3,2]],[-1,1,'Conv',[32,3,2]]],'head':[[[1,2],1,'Detect',['nc']]]}))
   detector=YOLO(str(tiny),task='detect');active=root/'data'/'ml_training'/'active';active.mkdir(parents=True);weights=active/'best.pt';detector.save(str(weights));del detector
   dataset=root/'dataset'
@@ -58,5 +61,6 @@ def main():
   before=digest_file(weights);directory=root/'calibration';directory.mkdir()
   calibrate({'model_path':str(weights),'data_path':str(manifest),'backend':'cpu','device':'cpu','batches':[1],'image_size':320,'precision':'fp32','timeout_seconds':60},directory)
   result=json.loads((directory/'result.json').read_text());assert result['records'];assert digest_file(weights)==before
-  print(json.dumps({'checkpoint_epoch':meta['epoch'],'resumed_final_epoch':app.ml_training_state['epoch'],'batch_changed_to':2,'calibration_records':len(result['records']),'weights_unchanged':True,'device':'cpu','threads':1}))
+  assert torch.get_num_threads()==1,'CPU validation thread cap was not preserved'
+  print(json.dumps({'checkpoint_epoch':meta['epoch'],'resumed_final_epoch':app.ml_training_state['epoch'],'batch_changed_to':2,'calibration_records':len(result['records']),'weights_unchanged':True,'device':'cpu','threads':torch.get_num_threads()}))
 if __name__=='__main__':main()

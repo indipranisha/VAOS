@@ -17,7 +17,7 @@ RUN python -m pip install --no-cache-dir --upgrade pip \
     && if [ "$INSTALL_OBJECT_DETECTION" = "true" ]; then \
          pip install --no-cache-dir --index-url "$TORCH_INDEX_URL" torch torchvision \
          && pip install --no-cache-dir -r requirements-object-detection.txt \
-         && pip install --no-cache-dir --no-deps "ultralytics==8.4.183"; \
+         && pip install --no-cache-dir --no-deps "ultralytics==8.4.220"; \
        fi \
     && pip install --no-cache-dir --upgrade "setuptools>=84.2.1,<85" \
     && useradd --system --uid 10001 --create-home vaos \

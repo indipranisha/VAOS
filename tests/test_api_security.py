@@ -1813,72 +1813,76 @@ class ApiSecurityTests(unittest.TestCase):
             self.assertEqual(power[-1]["value"], 88.0)
 
     def test_host_sample_gap_is_retried_and_saved_after_storage_recovers(self):
-        with tempfile.TemporaryDirectory(prefix="vaos-host-sample-gap-") as temporary:
-            database = Path(temporary) / "app.db"
-            observability_store.initialize_database(database)
-            session_id, _ = observability_store.start_session(
-                database, component="admin", app_version=main.APP_VERSION,
+        # Background lifecycle workers can briefly retain the patched database.
+        # Delete it after TestClient shutdown rather than racing Windows handles.
+        temporary_home = tempfile.TemporaryDirectory(prefix="vaos-host-sample-gap-")
+        self.addClassCleanup(temporary_home.cleanup)
+        temporary = temporary_home.name
+        database = Path(temporary) / "app.db"
+        observability_store.initialize_database(database)
+        session_id, _ = observability_store.start_session(
+            database, component="admin", app_version=main.APP_VERSION,
+        )
+        measured = {
+            "cpu_percent": 42.0, "memory_used_bytes": 1234,
+            "disk_used_bytes": 5678, "disk_used_percent": 61.0,
+            "gpu_devices": [],
+        }
+        insert_metric = observability_store._insert_metric_observation
+        cpu_failures_remaining = 1
+        gap_write_failures_remaining = 1
+        record_event = observability_store.record_event
+
+        def fail_cpu_once(db, **kwargs):
+            nonlocal cpu_failures_remaining
+            if kwargs.get("metric_key") == "hardware.cpu_utilization_percent" and cpu_failures_remaining:
+                cpu_failures_remaining -= 1
+                raise sqlite3.OperationalError("fixture CPU metric write failure")
+            return insert_metric(db, **kwargs)
+
+        def fail_gap_once(db_path, **kwargs):
+            nonlocal gap_write_failures_remaining
+            if kwargs.get("event_type") == "hardware.metric_sample_gap" and gap_write_failures_remaining:
+                gap_write_failures_remaining -= 1
+                raise sqlite3.OperationalError("fixture gap summary write failure")
+            return record_event(db_path, **kwargs)
+
+        with patch.object(main, "DB_PATH", database), \
+             patch.object(main, "utc_now", side_effect=["2026-11-14T12:00:00Z", "2026-11-14T12:00:30Z"]), \
+             patch.object(main, "get_system_metrics", return_value=measured), \
+             patch.object(main, "observability_host_sample_lock", threading.Lock()), \
+             patch.object(main, "observability_host_sample_loss_count", 0), \
+             patch.object(main, "observability_host_sample_loss_metric_counts", {}), \
+             patch.object(main, "observability_host_sample_loss_event_id", None), \
+             patch.object(observability_store, "_insert_metric_observation", side_effect=fail_cpu_once), \
+             patch.object(observability_store, "record_event", side_effect=fail_gap_once), \
+             self.assertLogs(main.logger, level="WARNING"):
+            main._record_observability_host_sample(session_id)
+            self.assertEqual(main.observability_host_sample_loss_count, 1)
+            self.assertEqual(main.observability_host_sample_loss_metric_counts, {"hardware.cpu_utilization_percent": 1})
+            main._record_observability_host_sample(session_id)
+            self.assertEqual(main.observability_host_sample_loss_count, 0)
+            self.assertEqual(main.observability_host_sample_loss_metric_counts, {})
+            self.assertIsNone(main.observability_host_sample_loss_event_id)
+
+        gaps = observability_store.query_events(
+            database, limit=10, event_type="hardware.metric_sample_gap", session_id=session_id,
+        )
+        self.assertEqual(len(gaps), 1)
+        self.assertEqual(gaps[0]["details"]["dropped_sample_count"], 1)
+        self.assertEqual(
+            gaps[0]["details"]["failed_metric_counts"],
+            {"hardware.cpu_utilization_percent": 1},
+        )
+        with patch.object(main, "DB_PATH", database):
+            response = self.client.get(
+                "/api/admin/observability/events",
+                params={"event_type": "hardware.metric_sample_gap", "session_id": session_id},
+                auth=self.basic_auth,
             )
-            measured = {
-                "cpu_percent": 42.0, "memory_used_bytes": 1234,
-                "disk_used_bytes": 5678, "disk_used_percent": 61.0,
-                "gpu_devices": [],
-            }
-            insert_metric = observability_store._insert_metric_observation
-            cpu_failures_remaining = 1
-            gap_write_failures_remaining = 1
-            record_event = observability_store.record_event
-
-            def fail_cpu_once(db, **kwargs):
-                nonlocal cpu_failures_remaining
-                if kwargs.get("metric_key") == "hardware.cpu_utilization_percent" and cpu_failures_remaining:
-                    cpu_failures_remaining -= 1
-                    raise sqlite3.OperationalError("fixture CPU metric write failure")
-                return insert_metric(db, **kwargs)
-
-            def fail_gap_once(db_path, **kwargs):
-                nonlocal gap_write_failures_remaining
-                if kwargs.get("event_type") == "hardware.metric_sample_gap" and gap_write_failures_remaining:
-                    gap_write_failures_remaining -= 1
-                    raise sqlite3.OperationalError("fixture gap summary write failure")
-                return record_event(db_path, **kwargs)
-
-            with patch.object(main, "DB_PATH", database), \
-                 patch.object(main, "utc_now", side_effect=["2026-11-14T12:00:00Z", "2026-11-14T12:00:30Z"]), \
-                 patch.object(main, "get_system_metrics", return_value=measured), \
-                 patch.object(main, "observability_host_sample_lock", threading.Lock()), \
-                 patch.object(main, "observability_host_sample_loss_count", 0), \
-                 patch.object(main, "observability_host_sample_loss_metric_counts", {}), \
-                 patch.object(main, "observability_host_sample_loss_event_id", None), \
-                 patch.object(observability_store, "_insert_metric_observation", side_effect=fail_cpu_once), \
-                 patch.object(observability_store, "record_event", side_effect=fail_gap_once), \
-                 self.assertLogs(main.logger, level="WARNING"):
-                main._record_observability_host_sample(session_id)
-                self.assertEqual(main.observability_host_sample_loss_count, 1)
-                self.assertEqual(main.observability_host_sample_loss_metric_counts, {"hardware.cpu_utilization_percent": 1})
-                main._record_observability_host_sample(session_id)
-                self.assertEqual(main.observability_host_sample_loss_count, 0)
-                self.assertEqual(main.observability_host_sample_loss_metric_counts, {})
-                self.assertIsNone(main.observability_host_sample_loss_event_id)
-
-            gaps = observability_store.query_events(
-                database, limit=10, event_type="hardware.metric_sample_gap", session_id=session_id,
-            )
-            self.assertEqual(len(gaps), 1)
-            self.assertEqual(gaps[0]["details"]["dropped_sample_count"], 1)
-            self.assertEqual(
-                gaps[0]["details"]["failed_metric_counts"],
-                {"hardware.cpu_utilization_percent": 1},
-            )
-            with patch.object(main, "DB_PATH", database):
-                response = self.client.get(
-                    "/api/admin/observability/events",
-                    params={"event_type": "hardware.metric_sample_gap", "session_id": session_id},
-                    auth=self.basic_auth,
-                )
-            self.assertEqual(response.status_code, 200, response.text)
-            self.assertEqual(len(response.json()["items"]), 1)
-            self.assertEqual(response.json()["items"][0]["details"]["dropped_sample_count"], 1)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(len(response.json()["items"]), 1)
+        self.assertEqual(response.json()["items"][0]["details"]["dropped_sample_count"], 1)
 
     def test_system_metric_collector_reads_measured_gpu_power_without_exposing_uuid(self):
         previous_cache = dict(main.system_metrics_cache)

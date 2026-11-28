@@ -80,10 +80,14 @@ fi
 admin_id="$(dc ps --quiet vaos-admin)"
 camera_id="$(dc ps --quiet vaos-camera)"
 echo "[container-smoke] checking CPU dependencies and internal service authentication"
-docker exec "$admin_id" python -c 'import cv2,torch,ultralytics; assert cv2.__version__ and torch.__version__ and ultralytics.__version__; print("CPU detector runtime imports passed:", cv2.__version__, torch.__version__, ultralytics.__version__)'
+docker exec "$admin_id" python -c 'import cv2,torch,ultralytics; assert hasattr(cv2,"face") and torch.__version__ and ultralytics.__version__=="8.4.220"; print("CPU detector runtime imports passed:", cv2.__version__, torch.__version__, ultralytics.__version__)'
 docker exec "$admin_id" python -c 'import json,urllib.request; r=json.load(urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=5)); assert r.get("status")=="ok" and r.get("app")=="vaos-admin", r'
 docker exec "$camera_id" python -c 'import json,urllib.request; r=json.load(urllib.request.urlopen("http://127.0.0.1:8001/health", timeout=5)); assert r.get("status")=="ok" and r.get("app")=="vaos-camera", r'
 docker exec "$admin_id" python -c 'import json,os,urllib.request; req=urllib.request.Request("http://vaos-camera:8001/internal/model-status", headers={"X-VAOS-Internal-Token":os.environ["VAOS_INTERNAL_STATUS_TOKEN"]}); r=json.load(urllib.request.urlopen(req, timeout=10)); assert isinstance(r,dict), type(r)'
+
+echo "[container-smoke] checking real CPU checkpoint stop/resume and Daksh calibration"
+docker cp "$repo_root/tools/validate_daksh_cpu.py" "$admin_id:/app/validate_daksh_cpu.py"
+docker exec --env CUDA_VISIBLE_DEVICES=-1 --env OMP_NUM_THREADS=1 --env OPENBLAS_NUM_THREADS=1 --env MKL_NUM_THREADS=1 --env YOLO_OFFLINE=true --env YOLO_AUTOINSTALL=false --env YOLO_CONFIG_DIR=/tmp/vaos-smoke-settings --env MPLCONFIGDIR=/tmp/vaos-smoke-matplotlib "$admin_id" python /app/validate_daksh_cpu.py
 
 echo "[container-smoke] auditing the built image's installed Python packages against OSV"
 docker exec "$admin_id" python -m venv /tmp/vaos-security-audit

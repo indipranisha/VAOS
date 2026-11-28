@@ -42,7 +42,7 @@ The base requirements intentionally do not install PyTorch or model weights. Ins
 
 ```sh
 python -m pip install -r requirements-object-detection.txt
-python -m pip install --no-deps "ultralytics==8.4.183"
+python -m pip install --no-deps "ultralytics==8.4.220"
 ```
 
 VAOS installs Ultralytics without its default OpenCV wheel so it retains `opencv-contrib-python-headless` for `cv2.face`; the object-detection requirements explicitly include the remaining Ultralytics runtime dependencies, including NVIDIA telemetry and the optional platform SDK on Python 3.11+. On Apple Silicon, use a macOS/Python combination supported by that PyTorch build and check `torch.backends.mps.is_available()` before selecting MPS. On Linux, select CPU or a CUDA-compatible wheel matching the installed driver. A successful package install does not prove that a model, kernel or training workload will fit available memory.

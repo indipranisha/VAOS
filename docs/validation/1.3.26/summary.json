@@ -1,0 +1,34 @@
+{
+  "ultralytics": "8.4.220",
+  "previous": "8.4.183",
+  "source": "1.3.26",
+  "python_tests": {
+    "passed": 445,
+    "seconds": 35.933
+  },
+  "javascript_tests": {
+    "passed": 32
+  },
+  "inference": {
+    "version": "8.4.220",
+    "checkpoint": "immutable release baseline",
+    "class_count": 80,
+    "device": "cpu",
+    "prediction_schema": "boxes.xyxy / conf / cls",
+    "opencv_face": true
+  },
+  "cross_version_resume": {
+    "from": "8.4.183",
+    "to": "8.4.220",
+    "optimizer_preserved": true,
+    "resumed_final_epoch": 2,
+    "batch_changed_from": 1,
+    "batch_changed_to": 2,
+    "device": "cpu",
+    "threads": 1
+  },
+  "wheel_sha256": "c5368c14600e043781354b8223b53d8ff5fcd65b350c843188203c29e39b0b06",
+  "new_wheel_known_advisories": 0,
+  "active_environment": "unchanged at 8.4.183 while MPS training runs",
+  "local_calibration": "guarded by insufficient available memory; fresh CPU container probe required"
+}
