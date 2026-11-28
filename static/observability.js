@@ -146,7 +146,7 @@
     const host = $('obs-metric-groups'); host.replaceChildren();
     if (!groups.size) { const empty = document.createElement('p'); empty.className = 'empty-state'; empty.textContent = 'No metric definitions match this search.'; host.append(empty); return; }
     for (const [name, metrics] of groups) {
-      const details = document.createElement('details'); details.className = 'observability-metric-group'; details.dataset.metricGroup = name; details.open = state.metricExpanded.has(name) ? state.metricExpanded.get(name) : true;
+      const details = document.createElement('details'); details.className = 'observability-metric-group'; details.dataset.metricGroup = name; details.open = state.metricExpanded.has(name) ? state.metricExpanded.get(name) : Boolean($('obs-metric-search').value.trim());
       details.addEventListener('toggle', () => state.metricExpanded.set(name, details.open));
       const summary = document.createElement('summary'); summary.textContent = `${name} · ${metrics.length} metrics`;
       const list = document.createElement('div'); list.className = 'observability-metric-list';
@@ -491,6 +491,7 @@
     if (requestedDefinition) {
       select.value = requestedDefinition.report_type;
       window.requestAnimationFrame(() => {
+        $('obs-report-section').open=true;
         $('obs-report-section').scrollIntoView({ block: 'start' });
         select.focus({ preventScroll: true });
       });

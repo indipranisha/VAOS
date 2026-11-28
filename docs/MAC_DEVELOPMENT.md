@@ -12,15 +12,15 @@ This guide is for moving the current VAOS development checkout to an Apple Silic
 
 ## Move the current work to the Mac
 
-The repository's `staging` branch at base commit `411ee50` already contains the tracked custom model at `data/ml_training/active/best.pt`. The newer Windows work is not on GitHub yet. It is provided separately in `VAOS-mac-handoff-2026-11-23.zip`; it contains only the intended source, tests, UI and documentation overlay, not the virtual environment, datasets, local database, passwords, or unrelated `*- Copy` files.
+The canonical branch is `main`; the exact stable release is tagged `v1.3.24`. Earlier Mac and staging histories remain reachable through Git history. Runtime checkpoints and personal data are not replaced by fetching a release.
 
 1. Install Apple's Xcode Command Line Tools and Git. Install Python 3.12 using your preferred trusted package manager or Python.org installer.
 2. Clone VAOS and create a work branch at the handoff's stated base:
 
    ```sh
-   git clone --branch staging https://github.com/indipranisha/VAOS.git
+   git clone --branch main https://github.com/indipranisha/VAOS.git
    cd VAOS
-   git switch -c work/mac-m3max 411ee50
+   git switch -c work/my-change
    ```
 
 3. Copy the handoff ZIP to the Mac (for example with OneDrive or AirDrop), then unpack it into the repository root so it overlays the files:

@@ -63,7 +63,11 @@
   function groupFor(path, tags) {
     if (tags?.length) return tags[0];
     const rules = [
-      [/\/hardware$/, 'Hardware'],
+      [/\/storage-settings|\/samples\/storage\//, 'Storage limits and archives'],
+      [/\/training-adviser\//, 'Daksh-AI'],
+      [/\/hardware(?:\/|$)/, 'Hardware'],
+      [/\/capabilities$|\/releases$/, 'System and diagnostics'],
+      [/\/projects(?:\/|$)/, 'Project bundles'],
       [/\/status$|\/health$/, 'System and diagnostics'],
       [/\/camera|\/cameras|\/enrollment-links/, 'Cameras and enrollment'],
       [/\/participants|\/enroll\//, 'People'],
@@ -127,6 +131,13 @@
         schema: dereference(parameter.schema || {}),
         description: parameter.description || '',
       })),
+      access: {
+        capability_group: operation['x-vaos-capability-group'],
+        sensitive_read: operation['x-vaos-sensitive-read'],
+        sensitive_action: operation['x-vaos-sensitive-action'],
+        deletion: operation['x-vaos-deletion-action'],
+        mcp_human_approval: operation['x-vaos-human-approval'],
+      },
       requestBody: requestSchema,
       responses: operation.responses || {},
     };
@@ -136,6 +147,7 @@
       <div class="explorer-detail-head"><div><span class="explorer-verb verb-${esc(selected.method)}">${esc(selected.method.toUpperCase())}</span> <code>${esc(selected.path)}</code><h2>${esc(operation.summary || 'API operation')}</h2></div><span class="subtle-tag">${esc((operation.tags || []).join(' · ') || 'VAOS API')}</span></div>
       <p>${esc(operation.description || 'No additional description is published for this operation.')}</p>
       <p class="helper">${esc(authNote)} Rate limits and feature permissions are enforced by VAOS.</p>
+      ${operation['x-vaos-capability-group'] ? `<p class="helper">Capability: ${esc(operation['x-vaos-capability-group'])}${operation['x-vaos-sensitive-read'] ? ' · Sensitive-read grant required' : ''}${operation['x-vaos-deletion-action'] ? ' · MCP deletion permission required' : ''}${operation['x-vaos-sensitive-action'] ? ' · MCP sensitive-action permission required' : ''}${operation['x-vaos-human-approval'] ? ' · MCP changes require human approval' : ''}</p>` : ''}
       <details><summary>Request and response contract</summary><pre class="explorer-schema">${esc(JSON.stringify(schemaSummary, null, 2))}</pre></details>
       <div class="explorer-try"><h3>Try this request</h3>
         <div class="explorer-method-note">${isRead ? 'This request reads information.' : 'This request can change VAOS data, start work, or delete information. VAOS will ask you before sending it.'}</div>

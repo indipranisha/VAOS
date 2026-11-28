@@ -1,6 +1,10 @@
+Current stable release: v1.3.24; canonical branch: main.
+See docs/RELEASE_NOTES_1.3.24.md and docs/VALIDATION_1.3.24.md.
+The following handoff records the historical migration baseline.
+
 VAOS Mac handoff overlay
 Updated: 2026-11-23
-Base checkout: https://github.com/indipranisha/VAOS.git, branch staging, commit 411ee50
+Historical base checkout: https://github.com/indipranisha/VAOS.git, branch staging, commit 411ee50
 
 Contains intended source, documentation, UI, and test changes. The macOS launcher shutdown test checks for a remaining listener without relying on port rebinding during TIME_WAIT. Excludes .venv, datasets, runtime data and the separate preservation-only *- Copy archive. The base checkout contains the committed data/ml_training/active/best.pt. D:\VAOS_Datasets is intentionally not included; redownload datasets on the Mac as required. Read docs/MAC_DEVELOPMENT.md before migrating personal review/training history.
 

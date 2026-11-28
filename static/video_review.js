@@ -203,7 +203,12 @@
       updateQueue();
       byId("video-frame-time").textContent = "Video " + formatTime(sourceTime);
       drawPreview(result.objects, result.frame_size);
-      if (result.sample_limit_reached) {
+      if (result.sample_storage_pending) {
+        showMessage("Checking storage usage. Crop saving will resume after the check; analysis continues.");
+      } else if (result.sample_storage_blocked) {
+        byId("save-video-samples").checked = false;
+        showMessage("Sample saving stopped: application storage budget or disk capacity reached. Check Settings → Storage. Analysis will continue.");
+      } else if (result.sample_limit_reached) {
         byId("save-video-samples").checked = false;
         showMessage("Sample storage is full. Analysis will continue with crop saving turned off.");
       } else {

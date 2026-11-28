@@ -6,10 +6,10 @@
     if (button) button.disabled = true;
     if (manual && status) status.textContent = 'Checking published releases…';
     try {
-      const response = await fetch('/api/admin/releases', {credentials:'same-origin', cache:'no-store', signal:AbortSignal.timeout(6000)});
+      const response = await fetch('/api/admin/releases'+(manual?'?refresh=true':''), {credentials:'same-origin', cache:'no-store', signal:AbortSignal.timeout(6000)});
       if (!response.ok) throw Error('Check unavailable');
       const data = await response.json();
-      const messages = {ok:'No newer stable release is available.', disabled:'Automatic update checks are disabled.', no_release:'No published stable release is available yet.', unavailable:'Could not reach GitHub. VAOS continues normally; try again later.'};
+      const messages = {ok:'No newer stable release is available.', disabled:'Automatic update checks are disabled.', no_release:'No published stable release is available yet.', rate_limited:'GitHub is temporarily rate-limited. View releases or try again shortly.', unavailable:'Could not reach GitHub. VAOS continues normally; try again later.'};
       if (status) status.textContent = data.update_available ? `VAOS ${data.latest} is available.` : messages[data.status] || messages.unavailable;
       if (!data.update_available || !/^\d+\.\d+\.\d+$/.test(data.latest)) return;
       const key = `vaos-dismiss-release-${data.latest}`;

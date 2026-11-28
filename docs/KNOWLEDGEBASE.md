@@ -1,6 +1,6 @@
-# VAOS knowledgebase — 1.3.3
+# VAOS knowledgebase — 1.3.24
 
-See [release notes](RELEASE_NOTES_1.3.3.md) for current behavior and upgrade requirements.
+See [release notes](RELEASE_NOTES_1.3.24.md) for current behavior and upgrade requirements.
 
 ## Training
 
@@ -14,7 +14,7 @@ Only one GPU training job should run at a time. Standalone tools do not share th
 
 See [bundle guide](PROJECT_BUNDLES.md). Export/import uses an eight-character case-sensitive alphanumeric passphrase. Forgotten passphrases cannot be recovered. Imported configuration is stored unencrypted locally. A Method Not Allowed export response means the backend needs restarting after jobs finish.
 
-## Current feature contracts — 1.3.3
+## Current feature contracts — 1.3.24
 
 - Settings: GET/POST `/api/v1/admin/engine-settings`, field `training_status_refresh_seconds` integer 1–10, default 5.
 - Training: POST `/api/v1/admin/ml/train`, optional `batch_size`: null (automatic), or any integer 1–10. The worker clamps requested batches using available RAM/VRAM and memory pressure at startup, reserving OS headroom. Requested/effective values and adjustment reason are reported in training status. This is a conservative estimate, not an OOM guarantee. This starts a new run; active-run batch mutation and checkpoint resume are not exposed.
@@ -27,6 +27,22 @@ MCP uses `vaos_api_request` for JSON operations, `vaos_upload_file` with fields_
 
 Upgrade the backend and restart the MCP host to load new contracts. Do this after active training finishes. The installed source version can differ from the running service version. System RAM is used/total host memory, not Python RSS; Apple GPU memory shares physical RAM and must not be added to host RAM as separate memory. YOLO26 records L1 loss rather than DFL; completed-epoch fallback values are labeled.
 
-Daksh-AI **1.3.3**: see [Daksh capabilities and API contracts](DAKSH_AI.md). The stable release includes supervision, calibration/retraining jobs and schedules, adviser promotion/rollback and verified checkpoint resume; see the guide for hardware validation limits.
+Daksh-AI **1.3.24**: see [Daksh capabilities and API contracts](DAKSH_AI.md). The source includes supervision, calibration/retraining jobs and schedules, adviser promotion/rollback and checkpoint-resume contracts; see the guide for hardware validation limits.
 
-VAOS **1.3.3** adds persistent Daksh engine Start/Stop in Settings, historical checkpoint-metric learning, a dedicated Detection workspace and full-width ML TRAINING workspace. See [release notes](RELEASE_NOTES_1.3.3.md) for behavior, rationale and validation limits.
+VAOS **1.3.24** source retains persistent Daksh engine Start/Stop in Settings, historical checkpoint-metric learning, a dedicated Detection workspace and full-width ML TRAINING workspace. See [release notes](RELEASE_NOTES_1.3.24.md) for behavior, rationale and validation limits.
+
+## Navigation and account access
+
+Settings and About VAOS are in the bottom-left account card above the theme selector. Open Hardware & host telemetry from About. Statistics section cards expand their initially collapsed panels; Live event stream also starts collapsed. `/detection` is the direct Detection URL. Browser sessions support real logout without stopping training. See [1.3.24 changes and rationale](RELEASE_NOTES_1.3.24.md) and [browser account contracts](API.md#browser-account-sessions-1310). Backend activation requires a restart after active training is safely finished.
+
+Storage configuration: see [Storage and sample limits](STORAGE.md) for Settings controls, the 75% free-space ceiling, projections, API/MCP access and enforcement scope.
+
+[Time-based sample deletion and verified external transfer](SAMPLE_STORAGE.md) are available from Settings → Storage.
+
+[API/MCP recent-feature coverage](API_MCP_FEATURES.md) documents 30 tools, compact endpoints, the Storage permission group and upgrade requirements.
+
+[Current source validation](VALIDATION_1.3.24.md) distinguishes tested source from the older running service.
+
+## 1.3.24 release validation
+
+The release reconciles previous main-branch upload/XML/Windows supply-chain protections, fixes Daksh guardian and batch-progress regressions, and adds a repeatable 52-case accessibility/links audit. See [release notes](RELEASE_NOTES_1.3.24.md) and [validation boundaries](VALIDATION_1.3.24.md). Staging credentials remain local-only. Updating source does not restart running services.

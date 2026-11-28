@@ -23,3 +23,6 @@ tools/cloudflared.exe
 build/
 dist/
 *.egg-info/
+
+# Isolated browser audit dependencies (lockfile is committed).
+node_modules/

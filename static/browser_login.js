@@ -1,0 +1,4 @@
+(() => {
+ 'use strict';const form=document.getElementById('browser-login-form');if(!form)return;
+ form.addEventListener('submit',async e=>{e.preventDefault();const button=form.querySelector('button'),status=document.getElementById('login-status');button.disabled=true;status.textContent='Signing in…';try{const r=await fetch('/api/admin/browser-login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.getElementById('login-username').value,password:document.getElementById('login-password').value}),signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Sign-in failed.');document.getElementById('login-password').value='';window.location.assign('/');}catch(error){status.textContent=error.message;}finally{button.disabled=false;}});
+})();

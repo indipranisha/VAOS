@@ -1,6 +1,6 @@
-# VAOS 1.3.3
+# VAOS 1.3.24
 
-Stable release: [v1.3.3](https://github.com/indipranisha/VAOS/releases/tag/v1.3.3). [Release notes](docs/RELEASE_NOTES_1.3.3.md) · [Validation](docs/VALIDATION_1.3.3.md).
+Stable release: [v1.3.24](https://github.com/indipranisha/VAOS/releases/tag/v1.3.24). [Release notes](docs/RELEASE_NOTES_1.3.24.md) · [Validation and limits](docs/VALIDATION_1.3.24.md).
 
 **VAOS — Video Analytics Operating System** is a self-hosted video analytics application. Camera processing, face templates, reviewed samples, model files and event records are stored on the VAOS host.
 
@@ -34,7 +34,7 @@ Use the native Windows launcher on Windows. On Windows, macOS or Linux, you can 
 2. Start `start_windows.bat` and leave its window open while VAOS is in use.
 3. Open `http://127.0.0.1:8000`. Sign in as `admin`; local setup creates a five-digit password, prints it in the launcher and stores it in `data/admin_password.txt`.
 4. The launcher starts the separate camera service on port 8001 and creates a temporary HTTPS Quick Tunnel for phone camera access. The temporary URL changes when the tunnel is recreated. Keep camera-link tokens private.
-5. Create a camera link or QR code, enroll consenting participants, and use the **ML training** page for sample review and model training.
+5. Create a camera link or QR code, enroll consenting participants, and use **Detection** for sample review and **ML training** for model training.
 
 The Windows launcher installs local dependencies, optional object-detection support and `cloudflared` when needed. First use may download models. Press Enter in the launcher window to stop the services and tunnel.
 
@@ -125,10 +125,23 @@ For staging, launch with `VAOS_ENV=staging ./.venv/bin/python start_vaos.py --da
 
 VAOS checks published stable GitHub releases and shows a dismissible update notice. About includes release notes, issue reporting and a manual check. Installation remains manual in this first stage. See [software update behavior](docs/SOFTWARE_UPDATES.md) for offline handling, opt-out and safe upgrade guidance.
 
-Current documentation release: **1.3.3**. See [knowledgebase](docs/KNOWLEDGEBASE.md) and [release notes](docs/RELEASE_NOTES_1.3.3.md).
+Current source and stable documentation: **1.3.24**. See the [knowledgebase](docs/KNOWLEDGEBASE.md), [release notes](docs/RELEASE_NOTES_1.3.24.md) and [validation record](docs/VALIDATION_1.3.24.md).
 
-API/MCP feature coverage and upgrade limits: docs/API.md, docs/MCP.md and docs/KNOWLEDGEBASE.md (see current feature contracts).
+This release consolidates the Detection and training workspace improvements,
+Daksh engine controls and supervision fixes, configurable storage and verified
+sample archives, scoped API/MCP controls, account navigation, update-check
+recovery and accessibility corrections. Historical notes retain their original
+versions; a running service changes version only after a controlled restart.
 
-Daksh-AI **1.3.3**: see [Daksh capabilities and limitations](docs/DAKSH_AI.md). The stable release includes supervision, calibration/retraining jobs and schedules, adviser promotion/rollback and verified checkpoint resume; see the guide for hardware validation limits.
+[API contracts](docs/API.md), [MCP setup](docs/MCP.md) and the
+[feature/permission matrix](docs/API_MCP_FEATURES.md) document the supported
+controls. [Daksh-AI](docs/DAKSH_AI.md) describes supervision, calibration,
+historical learning, schedules, promotion/rollback and hardware limits.
 
-VAOS **1.3.3** adds persistent Daksh engine Start/Stop in Settings, historical checkpoint-metric learning, a dedicated Detection workspace and full-width ML TRAINING workspace. See [release notes](docs/RELEASE_NOTES_1.3.3.md) for behavior, rationale and validation limits.
+UI navigation and browser-account update: [1.3.10 source notes](docs/RELEASE_NOTES_1.3.10.md). Settings and About are in the bottom-left account menu; Hardware opens from About. Browser logout preserves running jobs. Backend changes require a service restart after active training is finished.
+
+[Storage settings](docs/STORAGE.md): configurable sample limits and a managed-data budget capped at 75% of currently free disk space.
+
+[Sample storage manager](docs/SAMPLE_STORAGE.md): preview a day, hour or range; delete selected records or archive them to attached external storage after verification.
+
+[API/MCP coverage](docs/API_MCP_FEATURES.md): 30 tools, compact diagnostics/review/training endpoints, scoped storage controls and permission discovery.

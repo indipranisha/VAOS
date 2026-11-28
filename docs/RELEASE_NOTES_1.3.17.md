@@ -1,0 +1,5 @@
+# VAOS 1.3.17 — Verified overview grid correction
+
+Removes obsolete Training-only overview declarations and defines the canonical layout with sufficient CSS specificity to override legacy generic Training rules. All three direct summary cards explicitly reset grid-column and grid-row to auto. This corrects both the inherited two-column grid and the readiness card's full-row span. Order: Reviewed sample readiness, Installed model validation, Available datasets. The stylesheet cache URL is advanced. At widths above 700 px the cards occupy one equal-width three-column row; narrower screens stack them.
+
+Validation used the authenticated page served on port 8850 and the actual repository stylesheet in isolated Chrome headless profiles with GPU acceleration and software rasterization disabled. At 1024, 1200 and 1440 px all three cards had identical top coordinates and equal widths. At 600 px they stacked. No existing browser profile or training process was changed. These checks measured rendered geometry; they do not claim full visual or dynamic-data validation.

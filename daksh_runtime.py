@@ -437,7 +437,7 @@ class Runtime:
                         return
                     time.sleep(.5)
                 result_path=directory/'result.json'
-                if not result_path.exists():raise DakshError('Worker failed; inspect bounded local job log.')
+                if not result_path.exists():raise DakshError(f'Worker exited with code {proc.returncode} without a result; inspect bounded local job log.')
                 result=json.loads(result_path.read_text())
                 if proc.returncode or result.get('error'):raise DakshError(result.get('reason','Worker failed.'))
                 if job['kind']=='calibration':

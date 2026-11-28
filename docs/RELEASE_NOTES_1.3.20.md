@@ -1,0 +1,9 @@
+# VAOS 1.3.20 — Configurable sample and application storage limits
+
+Adds Settings → Storage, a saved maximum crop count and application data budget, current usage and a projection preview. Both UI and backend reject limits below the current stored count, invalid numbers, full disks, budgets above 75% of currently free space and sample projections above budget. Settings and their security audit commit together. Existing data is never automatically deleted.
+
+Live and video crop inserts enforce the saved count atomically; actual crop writes check space admission. Video saving stops with an explicit warning when storage is exhausted while analysis continues. Storage-producing operations have capacity checks, with conservative up-front admission for known large downloads. Inventory handles shared hard links without double counting and is scoped to managed data on the VAOS data volume. This is an application budget, not a filesystem quota; in-flight training, third-party tools and administrative logs are not forcibly terminated. See STORAGE.md for exact scope and limitations.
+
+New GET/POST /api/v1/admin/storage-settings contracts use the existing Settings capability group and MCP approvals. Source version is 1.3.20; a backend restart is needed after active training finishes. Existing services and their training jobs were not restarted.
+
+Validation: 411 isolated Python tests and 27 JavaScript tests passed, plus Python compilation and whitespace checks. Coverage includes count bounds, disk-full/75% boundaries, projected over-budget sample counts, atomic audit rollback, hard-link accounting, non-blocking capture inventory, API authorization/contracts and disabled Save states. Live Settings serves the new controls; the older running backend returns 404 for storage-settings, so saving remains disabled until restart. The active training run was confirmed still running.

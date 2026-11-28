@@ -44,11 +44,8 @@ class AdminUiShellContractTests(unittest.TestCase):
             "/training",
             "/video-review",
             "/datasets",
-            "/hardware",
             "/tracking",
             "/projects",
-            "/about",
-            "/settings",
             "/statistics",
             "/api-explorer",
         ):
@@ -59,7 +56,7 @@ class AdminUiShellContractTests(unittest.TestCase):
 
     def test_settings_section_jump_targets_exist(self) -> None:
         page = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
-        for section in ("settings", "engine-settings", "system-settings", "api-mcp-settings", "model-enrichment"):
+        for section in ("enrollment-settings", "daksh-settings", "engine-settings", "system-settings", "api-mcp-settings", "model-enrichment"):
             with self.subTest(section=section):
                 self.assertRegex(page, rf'<section\b[^>]*id="{re.escape(section)}"')
                 self.assertIn(f'href="#{section}"', page)
@@ -107,3 +104,37 @@ class AdminUiShellContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class NavigationDisclosureTests(unittest.TestCase):
+    def test_account_menu_replaces_primary_settings_about_and_hardware(self):
+        primary=(ROOT/'templates/_admin_navigation.html').read_text()
+        account=(ROOT/'templates/_account_menu.html').read_text()
+        for path in ('/settings','/about','/hardware'):
+            self.assertNotIn(f'href="{path}"',primary)
+        self.assertLess(account.index('href="/settings"'),account.index('href="/about"'))
+        self.assertIn('id="account-logout"',account)
+        for template in ('index','training','training_activity','observability','about'):
+            page=(ROOT/f'templates/{template}.html').read_text()
+            self.assertLess(page.index('_account_menu.html'),page.index('id="theme-toggle"'))
+
+    def test_statistics_sections_and_stream_start_closed(self):
+        from html.parser import HTMLParser
+        class Details(HTMLParser):
+            def __init__(self):super().__init__();self.items={}
+            def handle_starttag(self,tag,attrs):
+                attrs=dict(attrs)
+                if tag=='details' and attrs.get('id'):self.items[attrs['id']]=attrs
+        parser=Details();parser.feed((ROOT/'templates/observability.html').read_text())
+        for name in ('metrics','series','lifecycle','logs','audit','retention','report','siem'):
+            self.assertNotIn('open',parser.items[f'obs-{name}-section'])
+        parser.feed((ROOT/'templates/training_activity.html').read_text())
+        self.assertNotIn('open',parser.items['activity-event-stream'])
+
+    def test_workspace_links_removed_and_settings_cards_match_content_order(self):
+        page=(ROOT/'templates/training.html').read_text()
+        self.assertNotIn('Continue to ML Training',page)
+        self.assertNotIn('Collect and review samples in Detection',page)
+        page=(ROOT/'templates/index.html').read_text()
+        ids=('enrollment-settings','daksh-settings','engine-settings','system-settings','api-mcp-settings','model-enrichment')
+        self.assertEqual(sorted(ids,key=lambda id:page.index(f'href="#{id}"')),list(ids))
+        self.assertEqual(sorted(ids,key=lambda id:page.index(f'id="{id}"')),list(ids))

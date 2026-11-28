@@ -2,7 +2,7 @@ const {test}=require('node:test');const assert=require('node:assert/strict');con
 function setup(busy=false){let dialog;let restored=false;
  class Element{constructor(tag,text){this.tag=tag;this.children=[];this.events={};this.textContent=text||'';this.open=false;}append(...items){this.children.push(...items);}setAttribute(){}addEventListener(k,fn){this.events[k]=fn;}showModal(){this.open=true;dialog=this;}close(){this.open=false;}remove(){}focus(){restored=true;}}
  const document={getElementById:()=>null,createElement:tag=>new Element(tag),activeElement:new Element('button'),body:new Element('body')};
- const window={addEventListener(){}};const context={document,window,fetch:async()=>({ok:true,json:async()=>({heading:'Daksh suggests:',recommendation_id:'fixture',requested_batch_size:6,effective_batch_size:4,confidence:'limited',reasons:['<img src=x>'],can_start:!busy})}),setTimeout,clearTimeout,setInterval,clearInterval,Blob,URL,Intl,crypto:require('node:crypto').webcrypto};
+ const window={addEventListener(){}};const context={document,window,AbortSignal,fetch:async()=>({ok:true,json:async()=>({heading:'Daksh suggests:',recommendation_id:'fixture',requested_batch_size:6,effective_batch_size:4,confidence:'limited',reasons:['<img src=x>'],can_start:!busy})}),setTimeout,clearTimeout,setInterval,clearInterval,Blob,URL,Intl,crypto:require('node:crypto').webcrypto};
  vm.runInNewContext(fs.readFileSync('static/daksh.js','utf8'),context);
  return {window,get dialog(){return dialog;},get restored(){return restored;}};
 }

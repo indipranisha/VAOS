@@ -5,6 +5,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import secrets
 import sqlite3
 import subprocess
@@ -2433,7 +2434,7 @@ class ApiSecurityTests(unittest.TestCase):
         for path in paths:
             with self.subTest(path=path):
                 self.assertTrue(main._api_read_is_sensitive(path))
-        self.assertFalse(main._api_read_is_sensitive("/api/v1/admin/status"))
+        self.assertTrue(main._api_read_is_sensitive("/api/v1/admin/status"))
 
     def enable_mcp_control(self):
         self.save_integrations(
@@ -2637,6 +2638,215 @@ class ApiSecurityTests(unittest.TestCase):
         status = self.secure_client.get(f"/api/v1/admin/mcp-approvals/{pending['request_id']}", headers=headers)
         self.assertEqual(status.json()["status"], "used")
 
+    def test_manual_release_check_forces_refresh_and_stays_authenticated(self):
+        self.assertEqual(self.client.get('/api/admin/releases?refresh=true').status_code,401)
+        with patch.object(main,'check_release',return_value={'status':'ok','latest':'1.3.3','update_available':False}) as check:
+            response=self.client.get('/api/admin/releases?refresh=true',auth=self.basic_auth)
+            self.assertEqual(response.status_code,200,response.text);self.assertTrue(check.call_args.kwargs['force'])
+            self.client.get('/api/admin/releases',auth=self.basic_auth);self.assertFalse(check.call_args.kwargs['force'])
+
+    def test_daksh_settings_keep_options_visible_with_dense_field_layout(self):
+        r=self.client.get('/settings',auth=self.basic_auth);self.assertEqual(r.status_code,200,r.text)
+        html=r.text
+        self.assertNotIn('class="daksh-details"',html)
+        self.assertIn('class="daksh-fields-grid"',html)
+        self.assertIn('<legend>Advanced supervision and data retention</legend>',html)
+        self.assertNotIn('<summary>Advanced supervision and data retention</summary>',html)
+        self.assertLess(html.index('id="daksh-engine-state"'),html.index('id="daksh-options"'))
+        self.assertLess(html.index('id="daksh-status"'),html.index('id="daksh-options"'))
+        for ident in ('daksh-policy-form','daksh-auto-stop','daksh-data-limit','daksh-history-train','daksh-schedule-form','daksh-versions','daksh-restore'):
+            self.assertEqual(html.count('id="'+ident+'"'),1)
+        self.assertRegex(html,r'id="daksh-engine-start"[^>]*disabled')
+        self.assertRegex(html,r'id="daksh-engine-stop"[^>]*disabled')
+
+    def test_simplified_control_room_hardware_and_sidebar_layout(self):
+        pages={path:self.client.get(path,auth=self.basic_auth) for path in ('/','/settings','/hardware','/projects')}
+        for path,response in pages.items():
+            self.assertEqual(response.status_code,200,(path,response.text))
+            self.assertNotIn('Privacy by design',response.text)
+        dashboard=pages['/'].text;hardware=pages['/hardware'].text
+        for marker in ('system-overview','metric-cameras','metric-sightings','metric-objects','metric-cpu','metric-ram','metric-gpu','CURRENT MATCH THRESHOLD','Keep the data on your PC','id="host-telemetry"'):
+            self.assertNotIn(marker,dashboard)
+        self.assertIn('id="camera-list"',dashboard);self.assertIn('id="event-list"',dashboard)
+        self.assertIn('id="setting-threshold"',pages['/settings'].text)
+        for marker in ('GUIDANCE · ESTIMATE ONLY','MEASURED DEVICE INVENTORY','id="hardware-gpus"','id="hardware-image-size"'):
+            self.assertNotIn(marker,hardware)
+        self.assertIn('id="host-telemetry"',hardware);self.assertIn('/static/host_telemetry.js',hardware)
+        labels=re.findall(r'<span class="nav-label">([^<]+)</span>',dashboard)
+        self.assertEqual(labels[labels.index('ML training')+1],'Training activity');self.assertEqual(labels.count('Training activity'),1)
+
+    def test_all_registered_mcp_tools_have_telemetry_contracts(self):
+        import ast
+        tree=ast.parse((Path(main.__file__).parent/'mcp_server.py').read_text())
+        names={node.name for node in tree.body if isinstance(node,ast.FunctionDef) and any(isinstance(d,ast.Call) and isinstance(d.func,ast.Name) and d.func.id=='_instrument_tool' for d in node.decorator_list)}
+        self.assertTrue(names <= main.MCP_BRIDGE_TOOL_NAMES,names-main.MCP_BRIDGE_TOOL_NAMES)
+        self.assertEqual(len(names),30)
+
+    def test_recent_compact_apis_filter_states_and_keep_validation_separate(self):
+        camera=secrets.token_urlsafe(24);label='api_fixture_'+secrets.token_hex(4)
+        with main.db_connection() as db:
+            db.execute("INSERT INTO cameras(token,name,created_at) VALUES(?,?,?)",(camera,'API fixture',main.utc_now()))
+            for state,time_value in [('pending','2026-11-28T04:30:00+00:00'),('later','2026-11-28T05:30:00+00:00'),('confirmed','2026-11-28T05:00:00+00:00')]:
+                db.execute('INSERT INTO ml_samples(created_at,camera_token,suggested_label,image,review_state) VALUES(?,?,?,?,?)',(time_value,camera,label,b'fixture',state))
+        try:
+            r=self.client.get('/api/v1/admin/ml/samples/list',params={'label':label},auth=self.basic_auth)
+            self.assertEqual(r.status_code,200,r.text);d=r.json();self.assertEqual(d['total'],1);self.assertEqual(d['samples'][0]['review_state'],'pending');self.assertNotIn('training_logs',d);self.assertNotIn('camera_token',d['samples'][0])
+            d=self.client.get('/api/v1/admin/ml/samples/list',params={'label':label,'review_state':'all','after':'2026-11-28T10:00:00+05:30','before':'2026-11-28T11:00:00+05:30'},auth=self.basic_auth).json()
+            self.assertEqual(d['total'],2)
+            self.assertEqual(self.client.get('/api/admin/ml/samples/list?limit=101',auth=self.basic_auth).status_code,422)
+            with tempfile.TemporaryDirectory() as folder:
+                active=Path(folder)/'active';active.mkdir();(active/'best.pt').write_bytes(b'fixture')
+                (active/'metadata.json').write_text(json.dumps({'dataset_source':'Fixture cars','run_id':'fixture-run','metrics':{'metrics/mAP50-95(B)':.51}}))
+                with patch.object(main,'ML_DATA_DIR',Path(folder)):
+                    d=self.client.get('/api/admin/ml/samples/readiness',auth=self.basic_auth).json()
+                self.assertEqual(d['sample_readiness']['scope'],'confirmed_camera_samples');self.assertEqual(d['installed_model_validation']['map50_95'],.51);self.assertEqual(d['installed_model_validation']['run_id'],'fixture-run');self.assertNotIn('map50_95',d['sample_readiness'])
+            with patch.object(main,'get_system_metrics',return_value={'cpu_percent':7,'memory_used_gb':20,'gpu_utilization_percent':90}),patch.object(main,'ml_training_state',{'status':'idle','stats':{'box_loss':.5}}):
+                d=self.client.get('/api/admin/ml/train-status',auth=self.basic_auth).json()
+                self.assertEqual(d['training']['stats']['gpu_utilization_percent'],90);self.assertEqual(d['training']['stats']['box_loss'],.5);self.assertNotIn('training_logs',d)
+        finally:
+            with main.db_connection() as db:db.execute('DELETE FROM cameras WHERE token=?',(camera,))
+
+    def test_recent_permissions_discovery_and_openapi_metadata(self):
+        self.save_integrations()
+        try:
+            review=self.issue_token(groups=['review'],access='read')['token']
+            denied=self.secure_client.get('/api/v1/admin/storage-settings',headers=self.bearer(review));self.assertEqual(denied.status_code,403)
+            storage=self.issue_token(groups=['storage'],access='read')['token']
+            allowed=self.secure_client.get('/api/v1/admin/ml/samples/storage/preview?after=2026-11-28T00:00:00Z&before=2026-11-29T00:00:00Z',headers=self.bearer(storage));self.assertEqual(allowed.status_code,200,allowed.text)
+            denied=self.secure_client.post('/api/v1/admin/storage-settings',json={'sample_limit':50000,'budget_bytes':10**9},headers=self.bearer(storage));self.assertEqual(denied.status_code,403)
+            diag=self.issue_token(groups=['diagnostics'],access='read')['token']
+            with patch.object(main,'get_system_metrics',return_value={'cpu_percent':1,'gpu_utilization_percent':None}):
+                d=self.secure_client.get('/api/v1/admin/hardware/telemetry',headers=self.bearer(diag));self.assertEqual(d.status_code,200);self.assertNotIn('cameras',d.json())
+            self.assertEqual(self.secure_client.get('/api/v1/admin/status',headers=self.bearer(diag)).status_code,403)
+            cap=self.secure_client.get('/api/v1/admin/capabilities',headers=self.bearer(diag));self.assertEqual(cap.status_code,200);cap=cap.json()
+            self.assertEqual(cap['effective_groups'],['diagnostics']);self.assertFalse(any(x['policy_allows'] for x in cap['features']['storage_limits']));self.assertTrue(cap['features']['hardware'][0]['group']=='diagnostics')
+            schema=self.client.get('/api/v1/openapi.json',auth=self.basic_auth).json()['paths']
+            self.assertEqual(schema['/admin/storage-settings']['post']['x-vaos-capability-group'],'storage')
+            transfer=schema['/admin/ml/samples/storage/transfer']['post'];self.assertTrue(transfer['x-vaos-sensitive-read']);self.assertTrue(transfer['x-vaos-deletion-action']);self.assertTrue(transfer['x-vaos-human-approval'])
+            self.assertIn('/admin/releases',schema);self.assertNotIn('/admin/browser-login',schema)
+            with patch.object(main,'check_release',return_value={'status':'up_to_date'}):
+                self.assertEqual(self.secure_client.get('/api/v1/admin/releases',headers=self.bearer(diag)).status_code,200)
+            groups=self.client.get('/api/admin/integrations',auth=self.basic_auth).json()['capability_groups'];self.assertIn('storage',groups)
+        finally:self.save_integrations()
+
+    def test_sample_range_api_preview_training_guard_and_owned_job(self):
+        import time
+        from sample_storage import SampleStorage
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'samples.db'
+            with sqlite3.connect(path) as db:
+                db.execute('CREATE TABLE ml_samples(id INTEGER PRIMARY KEY,created_at TEXT,camera_token TEXT,suggested_label TEXT,confirmed_label TEXT,review_state TEXT,bbox TEXT,confidence REAL,source_time_seconds REAL,image BLOB)')
+                db.execute("INSERT INTO ml_samples VALUES(1,'2026-11-28T00:00:00+00:00','private','car',NULL,'pending','box',0.8,NULL,?)",(b'image',))
+            manager=SampleStorage(path,Path(directory));lock=threading.Lock()
+            with patch.object(main,'sample_storage_manager',return_value=manager),patch.object(main,'ml_training_lock',lock):
+                params={'after':'2026-11-28T00:00:00Z','before':'2026-11-29T00:00:00Z'}
+                self.assertEqual(self.client.get('/api/admin/ml/samples/storage/preview',params=params).status_code,401)
+                preview=self.client.get('/api/admin/ml/samples/storage/preview',params=params,auth=self.basic_auth)
+                self.assertEqual(preview.status_code,200,preview.text);preview=preview.json();self.assertEqual(preview['sample_count'],1)
+                payload={**params,'preview_token':preview['preview_token'],'confirm_count':1}
+                lock.acquire()
+                try:
+                    blocked=self.client.request('DELETE','/api/admin/ml/samples/storage/range',json=payload,auth=self.basic_auth)
+                    self.assertEqual(blocked.status_code,409)
+                finally:lock.release()
+                started=self.client.request('DELETE','/api/admin/ml/samples/storage/range',json=payload,auth=self.basic_auth)
+                self.assertEqual(started.status_code,202,started.text);job_id=started.json()['job_id']
+                for _ in range(100):
+                    job=self.client.get('/api/admin/ml/samples/storage/jobs/'+job_id,auth=self.basic_auth).json()
+                    if job['status']=='complete' and not lock.locked():break
+                    time.sleep(.01)
+                self.assertEqual(job['status'],'complete',job);self.assertEqual(job['removed_samples'],1)
+                self.assertEqual(self.client.get('/api/admin/ml/samples/storage/jobs/'+job_id).status_code,401)
+                with sqlite3.connect(path) as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM ml_samples').fetchone()[0],0)
+
+    def test_sample_transfer_mcp_requires_private_read_delete_and_sensitive_approval(self):
+        params={'after':'2026-11-28T00:00:00Z','before':'2026-11-29T00:00:00Z','preview_token':'fixture-preview','confirm_count':1,'volume_id':'a'*24}
+        try:
+            self.save_integrations(api_allow_sensitive_reads=True,mcp_enabled=True,mcp_read_only=False,mcp_allowed_groups=['storage'],mcp_allow_sensitive=True,mcp_allow_deletes=False)
+            token=self.issue_token(groups=['storage'],sensitive_read=True,mcp_agent=True,access='control')['token'];headers=self.bearer(token)
+            denied=self.secure_client.post('/api/v1/admin/ml/samples/storage/transfer',json=params,headers=headers)
+            self.assertEqual(denied.status_code,403);self.assertIn('deletion',denied.text)
+            self.save_integrations(api_allow_sensitive_reads=True,mcp_enabled=True,mcp_read_only=False,mcp_allowed_groups=['storage'],mcp_allow_sensitive=False,mcp_allow_deletes=True)
+            denied=self.secure_client.post('/api/v1/admin/ml/samples/storage/transfer',json=params,headers=headers)
+            self.assertEqual(denied.status_code,403);self.assertIn('sensitive',denied.text)
+            self.save_integrations(api_allow_sensitive_reads=True,mcp_enabled=True,mcp_read_only=False,mcp_allowed_groups=['storage'],mcp_allow_sensitive=True,mcp_allow_deletes=True)
+            approval=self.secure_client.post('/api/v1/admin/ml/samples/storage/transfer',json=params,headers=headers)
+            self.assertEqual(approval.status_code,428,approval.text)
+            self.save_integrations(api_allow_sensitive_reads=False,mcp_enabled=True,mcp_read_only=False,mcp_allowed_groups=['storage'],mcp_allow_sensitive=True,mcp_allow_deletes=True)
+            denied=self.secure_client.post('/api/v1/admin/ml/samples/storage/transfer',json=params,headers=headers)
+            self.assertEqual(denied.status_code,403);self.assertIn('sensitive-read',denied.text)
+        finally:self.save_integrations()
+
+    def test_storage_settings_enforce_auth_and_revalidate_capacity(self):
+        from storage_limits import StoragePolicy
+        policy=StoragePolicy(main.DB_PATH,main.DATA_DIR)
+        keys=('storage_sample_limit','storage_budget_bytes','storage_minimum_free_bytes')
+        with main.db_connection() as db:
+            previous=dict(db.execute("SELECT key,value FROM app_settings WHERE key LIKE 'storage_%'").fetchall())
+        try:
+            with patch.object(main,'storage_policy',return_value=policy):
+                self.assertEqual(self.client.get('/api/admin/storage-settings').status_code,401)
+                current=self.client.get('/api/admin/storage-settings',auth=self.basic_auth).json()
+                selected=max(1,current['sample_count'])
+                budget=current['used_bytes']+64*1024**2
+                good=self.client.post('/api/admin/storage-settings',json={'sample_limit':selected,'budget_bytes':budget},auth=self.basic_auth)
+                self.assertEqual(good.status_code,200,good.text)
+                self.assertEqual(good.json()['settings']['sample_limit'],selected)
+                bad=self.client.post('/api/admin/storage-settings',json={'sample_limit':selected,'budget_bytes':current['maximum_budget_bytes']+10**9},auth=self.basic_auth)
+                self.assertEqual(bad.status_code,400)
+                self.assertEqual(policy.sample_limit(),selected)
+                schema=self.client.get('/api/v1/openapi.json',auth=self.basic_auth).json()
+                self.assertIn('/admin/storage-settings',schema['paths'])
+        finally:
+            with main.db_connection() as db:
+                db.executemany('DELETE FROM app_settings WHERE key=?',[(k,) for k in keys])
+                db.executemany('INSERT INTO app_settings(key,value) VALUES(?,?)',previous.items())
+
+    def test_browser_login_session_logout_and_csrf(self):
+        from browser_sessions import SESSION_COOKIE
+        browser=TestClient(main.app,base_url="http://127.0.0.1")
+        try:
+            headers={"Sec-Fetch-Mode":"cors","Origin":"http://127.0.0.1"}
+            self.assertEqual(browser.get('/api/admin/account',headers=headers,auth=self.basic_auth).status_code,401)
+            self.assertEqual(browser.get('/settings',headers={"Sec-Fetch-Mode":"navigate","Accept":"text/html"},follow_redirects=False).headers['location'],'/login')
+            credentials={"username":"admin","password":main.ADMIN_PASSWORD}
+            self.assertEqual(browser.post('/api/admin/browser-login',json=credentials,headers={"Origin":"https://evil.example"}).status_code,403)
+            response=browser.post('/api/admin/browser-login',json=credentials,headers=headers)
+            self.assertEqual(response.status_code,200,response.text)
+            self.assertIn('HttpOnly',response.headers['set-cookie']);self.assertIn('SameSite=strict',response.headers['set-cookie'])
+            token=browser.cookies.get(SESSION_COOKIE)
+            self.assertEqual(browser.get('/api/admin/account',headers=headers).json()['username'],'admin')
+            self.assertEqual(browser.get('/settings',headers=headers).status_code,200)
+            embedded=browser.get('/hardware?embedded=1',headers=headers)
+            self.assertEqual(embedded.status_code,200)
+            self.assertIn('training-shell hardware-embedded',embedded.text)
+            self.assertNotIn('id="account-menu"',embedded.text)
+            self.assertIn('id="host-telemetry"',embedded.text)
+            self.assertEqual(browser.get('/api/admin/hardware',headers={**headers,"Authorization":"Bearer invalid"}).status_code,401)
+            self.assertEqual(browser.post('/api/admin/browser-logout',headers={"Origin":"http://["}).status_code,403)
+            self.assertEqual(browser.post('/api/admin/browser-logout',headers={"Origin":"https://evil.example"}).status_code,403)
+            self.assertEqual(browser.post('/api/admin/browser-logout',headers=headers).status_code,200)
+            self.assertIsNone(main.browser_sessions().verify(token,main.ADMIN_PASSWORD))
+            self.assertEqual(browser.get('/api/admin/account',headers=headers,auth=self.basic_auth).status_code,401)
+            browser.cookies.clear()
+            self.assertEqual(browser.get('/api/admin/account',auth=self.basic_auth).status_code,200)
+        finally:
+            browser.close()
+
+    def test_detection_compatibility_view_keeps_review_available_on_existing_training_route(self):
+        self.assertEqual(self.client.get('/training?view=detection').status_code,401)
+        r=self.client.get('/training?view=detection',auth=self.basic_auth)
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertIn('<h1>DETECTION</h1>',r.text);self.assertIn('id="sample-list"',r.text)
+        self.assertNotIn('id="start-training"',r.text)
+        from jinja2 import Environment,FileSystemLoader
+        template=Environment(loader=FileSystemLoader(str(Path(main.__file__).parent/'templates'))).get_template('_admin_navigation.html')
+        request=SimpleNamespace(url=SimpleNamespace(path='/training'),query_params={'view':'detection'})
+        for version,link in [('1.2.6','/detection'),('1.3.1-beta1','/detection'),('1.3.6','/detection')]:
+            html=template.render(request=request,version=version)
+            self.assertIn('href="'+link+'" aria-current="page"',html)
+            self.assertEqual(html.count('aria-current="page"'),1)
+
     def test_detection_and_training_are_separate_authenticated_workspaces(self):
         self.assertEqual(self.client.get('/detection').status_code,401)
         detection=self.client.get('/detection',auth=self.basic_auth)
@@ -2648,7 +2858,7 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertIn('id="start-training"',training.text)
         self.assertNotIn('id="sample-list"',training.text)
         self.assertIn('training-only-page',training.text)
-        self.assertIn('<h3>ML TRAINING</h3>',training.text)
+        self.assertIn('<h3>TRAINING</h3>',training.text)
         self.assertNotIn('03 / TRAIN',training.text)
         self.assertNotIn('<h3>Custom detector</h3>',training.text)
 
@@ -2688,6 +2898,36 @@ class ApiSecurityTests(unittest.TestCase):
         for path in ('engine/start','engine/stop','history/retrain'):
             r=self.secure_client.post('/api/v1/admin/training-adviser/'+path,headers=self.bearer(token['token']),json={})
             self.assertEqual(r.status_code,428,r.text);self.assertTrue(r.json()['detail']['approval_required'])
+
+
+    def test_first_failed_login_is_audited_before_monotonic_minute_one(self):
+        with main.admin_auth_lock:
+            main.admin_auth_audit_last.clear()
+            main.admin_auth_failures.clear()
+        request = main.Request({
+            "type": "http", "http_version": "1.1", "method": "GET", "scheme": "http",
+            "path": "/api/admin/observability/overview",
+            "raw_path": b"/api/admin/observability/overview", "query_string": b"",
+            "headers": [], "server": ("127.0.0.1", 8000), "client": ("127.0.0.1", 12345),
+        })
+        credentials = main.HTTPBasicCredentials(username="admin", password="wrong-test-password")
+        with patch.object(main, "time", SimpleNamespace(monotonic=lambda: 10.0)):
+            with patch.object(main.observability_siem, "record_security_event_resilient", return_value=True) as record:
+                with self.assertRaises(main.HTTPException) as raised:
+                    main.require_basic_admin(request, credentials)
+        self.assertEqual(raised.exception.status_code, 401)
+        record.assert_called_once()
+        with main.admin_auth_lock:
+            self.assertIn("127.0.0.1", main.admin_auth_audit_last)
+
+    def test_linked_application_guides_are_authenticated_and_allowlisted(self):
+        self.assertEqual(self.client.get("/docs/LICENSE").status_code, 200)
+        for guide in ("DAKSH_AI.md", "PROJECT_BUNDLES.md", "STORAGE.md", "SAMPLE_STORAGE.md", "API_MCP_FEATURES.md"):
+            response = self.client.get("/docs/" + guide, auth=self.basic_auth)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("text/markdown", response.headers["content-type"])
+        self.assertEqual(self.client.get("/docs/DAKSH_AI.md").status_code, 401)
+        self.assertEqual(self.client.get("/docs/production.env", auth=self.basic_auth).status_code, 404)
 
 
 if __name__ == "__main__":

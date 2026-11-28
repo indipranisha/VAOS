@@ -363,5 +363,29 @@ class McpBridgeTests(unittest.TestCase):
         self.assertNotEqual(self.bridge._oldest_pending_invocation()["invocation_id"], first_id)
 
 
+    def test_recent_tools_delegate_to_guarded_api_and_preserve_approval_retry(self):
+        b=self.bridge
+        with patch.object(b,'_record_tool_invocation'),patch.object(b,'vaos_api_request',return_value='{}') as api:
+            b.vaos_list_samples(label='car',review_state='confirmed',limit=10)
+            method,path=api.call_args.args;self.assertEqual(method,'GET');self.assertIn('review_state=confirmed',path)
+            b.vaos_transfer_sample_range('2026-11-28T00:00:00Z','2026-11-29T00:00:00Z','preview',2,'a'*24)
+            original=api.call_args.args;b.vaos_transfer_sample_range('2026-11-28T00:00:00Z','2026-11-29T00:00:00Z','preview',2,'a'*24,'approved-id')
+            retried=api.call_args.args;self.assertEqual(original[:3],retried[:3]);self.assertEqual(retried[3],'approved-id')
+            b.vaos_review_sample(12,'incorrect','truck','approved-review');self.assertEqual(json.loads(api.call_args.args[2]),{'choice':'incorrect','label':'truck'})
+            b.vaos_set_storage_limits(60000,100*1024**3,'approval');self.assertEqual(api.call_args.args[1],'/api/v1/admin/storage-settings')
+            b.vaos_get_host_telemetry();self.assertEqual(api.call_args.args[1],'/api/v1/admin/hardware/telemetry')
+            with self.assertRaises(ValueError):b.vaos_get_sample_storage_job('../secret')
+
+    def test_storage_group_and_sensitive_export_metadata_are_enforced(self):
+        b=self.bridge
+        self.assertEqual(b._infer_group('/api/v1/admin/storage-settings'),'storage')
+        self.assertEqual(b._infer_group('/api/v1/admin/ml/samples/storage/preview'),'storage')
+        self.assertTrue(b._is_delete_action('POST','/api/v1/admin/ml/samples/storage/transfer'))
+        self.assertTrue(b._is_sensitive_read('GET','/api/v1/admin/status'))
+        policy={'token_groups':['storage'],'allowed_groups':['storage'],'read_only':False,'token_scope':'control','allow_deletes':True,'allow_sensitive':True,'allow_sensitive_reads':False,'token_sensitive_read':True}
+        with patch.object(b,'_policy',return_value=policy),patch.object(b,'_operation_for',return_value={'x-vaos-capability-group':'storage','x-vaos-sensitive-read':True}):
+            with self.assertRaises(PermissionError):b._authorize_operation('POST','/api/v1/admin/ml/samples/storage/transfer')
+
+
 if __name__ == "__main__":
     unittest.main()

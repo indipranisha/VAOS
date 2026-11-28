@@ -42,7 +42,7 @@ See [creator and community credits](CREDITS.md) for the creator's role and profi
 
 This documentation describes the source tree and marks untested or incomplete behavior explicitly. It is not evidence that every feature has been released or tested on a live camera or GPU.
 
-Current documentation release: **1.3.3**. See the main documentation index and release knowledgebase for current product behavior. Historical validation records retain their original versions.
+Current source documentation: **1.3.24** (not yet deployed/published). See the main documentation index and release knowledgebase for current product behavior. Historical validation records retain their original versions.
 
 API/MCP feature coverage and upgrade limits: docs/API.md, docs/MCP.md and docs/KNOWLEDGEBASE.md (see current feature contracts).
 
@@ -51,10 +51,20 @@ API/MCP feature coverage and upgrade limits: docs/API.md, docs/MCP.md and docs/K
 - [Functional requirements (FRS)](TRAINING_ADVISER_FRS.md)
 - [Software requirements (SRS)](TRAINING_ADVISER_SRS.md)
 
-The FRS/SRS baseline is implemented in the 1.3.3 stable source. See [capabilities and guide](DAKSH_AI.md) and [validation](VALIDATION_1.3.3.md) for activation and platform limits.
+The current source includes the Daksh FRS/SRS baseline. See [capabilities and guide](DAKSH_AI.md) and [current source validation](VALIDATION_1.3.24.md) for activation and platform limits.
 
-Daksh-AI **1.3.3**: see [Daksh capabilities and API contracts](DAKSH_AI.md). The stable release includes supervision, calibration/retraining jobs and schedules, adviser promotion/rollback and verified checkpoint resume; see the guide for hardware validation limits.
+Daksh-AI **1.3.24**: see [Daksh capabilities and API contracts](DAKSH_AI.md). The source includes supervision, calibration/retraining jobs and schedules, adviser promotion/rollback and checkpoint-resume contracts; see the guide for hardware validation limits.
 
-VAOS **1.3.3** adds persistent Daksh engine Start/Stop in Settings, historical checkpoint-metric learning, a dedicated Detection workspace and full-width ML TRAINING workspace. See [release notes](RELEASE_NOTES_1.3.3.md) for behavior, rationale and validation limits.
+VAOS **1.3.24** source retains persistent Daksh engine Start/Stop in Settings, historical checkpoint-metric learning, a dedicated Detection workspace and full-width ML TRAINING workspace. See [release notes](RELEASE_NOTES_1.3.24.md) for behavior, rationale and validation limits.
 
-[1.3.3 acceptance evidence](VALIDATION_1.3.3.md) records the test results, historical model evaluation and deployment limits.
+[1.3.24 source validation](VALIDATION_1.3.24.md) records API/MCP regression results and activation limits. Historical model evaluation remains in [1.3.3 validation](VALIDATION_1.3.3.md).
+
+## Navigation and account access
+
+Settings and About VAOS are in the bottom-left account card above the theme selector. Open Hardware & host telemetry from About. Statistics section cards expand their initially collapsed panels; Live event stream also starts collapsed. `/detection` is the direct Detection URL. Browser sessions support real logout without stopping training. See [1.3.24 changes and rationale](RELEASE_NOTES_1.3.24.md) and [browser account contracts](API.md#browser-account-sessions-1310). Backend activation requires a restart after active training is safely finished.
+
+Storage configuration: see [Storage and sample limits](STORAGE.md) for Settings controls, the 75% free-space ceiling, projections, API/MCP access and enforcement scope.
+
+[Time-based sample deletion and verified external transfer](SAMPLE_STORAGE.md) are available from Settings → Storage.
+
+[API/MCP recent-feature coverage](API_MCP_FEATURES.md) documents 30 tools, compact endpoints, the Storage permission group and upgrade requirements.

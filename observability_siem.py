@@ -734,7 +734,7 @@ def _ecs_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "event": {"id": payload.get("event_id"), "action": event_type, "kind": "event", "category": [category], "severity": severity,
                   "outcome": outcome},
         "log": {"level": str(payload.get("level", "INFO")).casefold()}, "message": payload.get("message", ""),
-        "service": {"name": "VAOS", "version": "1.3.3"},
+        "service": {"name": "VAOS", "version": "1.3.24"},
         "vaos": {"component": payload.get("component"), "correlation_id": payload.get("correlation_id"), "details": payload.get("details", {})},
     }
 
@@ -754,7 +754,7 @@ def _mapped_event(payload: dict[str, Any], event_format: str) -> tuple[bytes, st
             extension = {"rt": cef_timestamp, **extension}
         signature = _cef_escape(payload.get("event_type", "security.event"), header=True)[:1023]
         name = _cef_escape(payload.get("message", "VAOS security event"), header=True)[:63]
-        header = f"CEF:0|VAOS|VAOS|1.3.3|{signature}|{name}|{severity}|"
+        header = f"CEF:0|VAOS|VAOS|1.3.24|{signature}|{name}|{severity}|"
         body = (header + " ".join(f"{key}={_cef_escape(value)}" for key, value in extension.items())).encode("utf-8")
         return body, "application/cef"
     if event_format == "ecs":
@@ -840,7 +840,7 @@ def _otlp_logs_payload(payload: dict[str, Any]) -> dict[str, Any]:
             {"key": "service.name", "value": {"stringValue": "VAOS"}},
             {"key": "service.namespace", "value": {"stringValue": "vaos"}},
         ]},
-        "scopeLogs": [{"scope": {"name": "vaos.security", "version": "1.3.3"}, "logRecords": [log_record]}],
+        "scopeLogs": [{"scope": {"name": "vaos.security", "version": "1.3.24"}, "logRecords": [log_record]}],
     }]}
 
 
@@ -910,9 +910,18 @@ def _send_syslog_tls(endpoint: str, payload: dict[str, Any], *, event_format: st
         secure = context.wrap_socket(raw, server_hostname=host)
         secure.settimeout(timeout)
         secure.sendall(_syslog_message(payload, event_format))
-        # RFC 5425 requires the sender to close the TLS session when finished.
-        raw = secure.unwrap()
-        secure = None
+        # RFC 5425 requires a sender close_notify, but explicitly permits the
+        # sender not to wait for the receiver's reply. SSLSocket.unwrap() sends
+        # our close_notify and then waits for the peer; that wait is best effort
+        # because some valid syslog receivers close TCP without replying.
+        try:
+            raw = secure.unwrap()
+            secure = None
+        except TimeoutError:
+            logger.debug("Syslog TLS receiver did not reply to close_notify; closing after the outbound frame.")
+            secure.close()
+            secure = None
+            raw = None
     except (OSError, ssl.SSLError) as exc:
         raise RuntimeError("syslog_tls_delivery_failed") from exc
     finally:

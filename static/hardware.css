@@ -1,0 +1,38 @@
+/* Scoped hardware surfaces, shared by the standalone page and About dialog. */
+.hardware-view{color:var(--ml-text);background:var(--ml-bg);color-scheme:dark}
+.hardware-view.theme-light{color-scheme:light}
+.hardware-page{grid-column:2;grid-row:1;width:100%;max-width:1500px;height:100dvh;min-height:0;margin:0 auto;padding:24px clamp(16px,3vw,36px) 32px;overflow:auto;scrollbar-gutter:stable;color:var(--ml-text);background:var(--ml-bg)}
+.hardware-page *{min-width:0}
+.hardware-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:16px}
+.hardware-head>div:first-child{flex:1 1 360px}.hardware-head .eyebrow{color:var(--ml-muted);margin:0 0 6px}
+.hardware-head h1{font-size:26px;line-height:1.2;letter-spacing:-.025em;margin:0;color:var(--ml-text)}
+.hardware-head .lead{font-size:13px;line-height:1.5;margin:8px 0 0;color:var(--ml-muted);max-width:600px}
+.hardware-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.hardware-head-actions .button{min-height:36px;padding:8px 12px;font-size:12px;border-radius:8px;white-space:nowrap}
+.hardware-page .button-secondary{background:var(--ml-panel);color:var(--ml-text);border-color:var(--ml-border)}
+.hardware-page .button-secondary:hover{background:var(--ml-panel-raised)}
+.hardware-status-line{font-size:12px!important;line-height:1.5;margin:0 0 16px!important;padding:0!important;border:0!important;background:transparent!important;color:var(--ml-muted)!important}
+.hardware-status-line.error{color:#ef7878!important;padding:10px 12px!important;border:1px solid #914444!important;border-radius:8px;background:#70252518!important}
+.hardware-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px;align-items:stretch}
+.hardware-page .panel{border:1px solid var(--ml-border);background:var(--ml-panel);color:var(--ml-text);box-shadow:none;border-radius:12px;margin:0;padding:18px}
+.hardware-page .hardware-card{display:flex;flex-direction:column;gap:10px;padding:16px}
+.hardware-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-height:22px}
+.hardware-page .metric-label{font-size:10px;letter-spacing:.08em;line-height:1.4;color:var(--ml-muted);font-weight:700}
+.hardware-page .stat-orb{display:none}.hardware-page .subtle-tag{display:inline-block;border:1px solid var(--ml-border);background:var(--ml-bg);color:var(--ml-muted);font-size:10px;line-height:1.5;padding:3px 7px;border-radius:6px;white-space:normal;overflow-wrap:anywhere}
+.hardware-page .hardware-value{display:block;font-size:23px;letter-spacing:-.025em;font-weight:700;line-height:1.25;margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.hardware-card small{display:block;color:var(--ml-muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.hardware-detail-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.hardware-page .section-title-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+.hardware-page .section-title-row h2{font-size:17px;line-height:1.3;letter-spacing:-.015em;margin:0;color:var(--ml-text)}.hardware-page .section-title-row .eyebrow{color:var(--ml-muted);margin:0 0 5px}
+.hardware-page .host-telemetry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;margin:0}
+.hardware-page .host-telemetry-grid>div{padding:12px 0;border-bottom:1px solid var(--ml-border)}
+.hardware-page .host-telemetry-grid dt{font-size:12px;line-height:1.4;color:var(--ml-muted)}
+.hardware-page .host-telemetry-grid dd{font-size:17px;line-height:1.4;font-weight:600;margin:5px 0 0;color:var(--ml-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.hardware-fact-list{display:grid;grid-template-columns:minmax(105px,.7fr) minmax(0,1fr);gap:0;margin:0;font-size:12px;line-height:1.6}
+.hardware-fact-list dt,.hardware-fact-list dd{padding:10px 0;border-bottom:1px solid var(--ml-border)}.hardware-fact-list dt{font-weight:500;color:var(--ml-muted);padding-right:16px}.hardware-fact-list dd{margin:0;color:var(--ml-text);overflow-wrap:anywhere}
+.hardware-page .helper{font-size:12px;line-height:1.6;color:var(--ml-muted);margin:12px 0 0}.hardware-page .hardware-footer{margin-top:18px;max-width:1000px}.hardware-page a:not(.button){color:var(--ml-blue)}
+body.hardware-embedded .hardware-page{padding:22px!important;min-height:100dvh}
+.hardware-embedded .hardware-head h1{font-size:21px}
+@media(max-width:1050px){.hardware-head-actions{width:100%}.hardware-detail-grid{grid-template-columns:1fr}.hardware-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){body.hardware-embedded .hardware-page{padding:16px!important}.hardware-page{padding:16px;height:auto;min-height:100dvh}.hardware-grid{gap:10px}.hardware-page .hardware-card{padding:12px}.hardware-page .hardware-value{font-size:20px}.hardware-page .panel{padding:14px}.hardware-head-actions .button{min-height:40px}.hardware-fact-list{grid-template-columns:1fr}.hardware-fact-list dt{border:0;padding-bottom:2px}.hardware-fact-list dd{padding-top:0;padding-bottom:12px}.hardware-page .host-telemetry-grid{column-gap:12px}}
+@media(max-width:380px){.hardware-grid{grid-template-columns:1fr}}
+@media(pointer:coarse){.hardware-head-actions .button{min-height:44px}}

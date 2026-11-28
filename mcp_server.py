@@ -489,7 +489,20 @@ def _instrument_tool(tool_name: str):
                     except Exception:
                         # Telemetry must never replace a tool's actual result or error.
                         print("VAOS MCP invocation telemetry could not be recorded; the tool result is preserved.", file=sys.stderr)
-        return SERVER.tool()(measured)
+        @wraps(function)
+        def mcp_handler(*args, **kwargs):
+            try:
+                return measured(*args, **kwargs)
+            except (PermissionError, ValueError) as exc:
+                # Expected policy/input rejections should be actionable to an
+                # MCP host, not collapsed by the SDK into a generic tool error.
+                # Keep the detail bounded and never include request secrets.
+                return json.dumps({"error": True, "detail": str(exc)[:500]}, ensure_ascii=False)
+
+        SERVER.tool()(mcp_handler)
+        # Keep the Python callable's exception contract for local callers/tests;
+        # only the protocol-facing handler converts expected rejections.
+        return measured
     return register
 
 
@@ -523,7 +536,7 @@ def _operation_for(method: str, path: str) -> dict:
         )
         if matches and method.lower() in operations:
             return operations[method.lower()]
-    raise ValueError("That path and method are not present in the VAOS API reference.")
+    raise ValueError("That path and method are not present in the VAOS API reference. The running backend may be older than this bridge; update/restart it after active training finishes.")
 
 
 def _authorize_operation(method: str, path: str) -> None:
@@ -535,26 +548,30 @@ def _authorize_operation(method: str, path: str) -> None:
     if "/api/v1/admin/mcp-approvals" in normalized and not re.fullmatch(r"/api/v1/admin/mcp-approvals/[A-Za-z0-9_-]+", normalized):
         raise PermissionError("MCP can only read the status of its own approval request; only an administrator can approve or deny it.")
     operation = _operation_for(verb, path)
-    group = operation.get("x-vaos-group") or _infer_group(normalized)
+    group = operation.get("x-vaos-capability-group") or operation.get("x-vaos-group") or _infer_group(normalized)
     if group not in policy.get("token_groups", []):
         raise PermissionError(f"The API token does not grant the '{group}' capability group.")
     if group not in policy.get("allowed_groups", []):
         raise PermissionError(f"The '{group}' capability is disabled in VAOS Settings.")
-    if _is_sensitive_read(verb, normalized) and not (policy.get("allow_sensitive_reads") and policy.get("token_sensitive_read")):
+    if (operation.get("x-vaos-sensitive-read") or _is_sensitive_read(verb, normalized)) and not (policy.get("allow_sensitive_reads") and policy.get("token_sensitive_read")):
         raise PermissionError("This read can reveal profiles, camera links, events, or sample images. Enable sensitive reads in VAOS Settings and issue a token specifically granted that access.")
     if policy.get("read_only", True) and verb not in {"GET", "HEAD", "OPTIONS"}:
         raise PermissionError("MCP is in read-only mode. Turn off read-only mode in VAOS Settings to allow changes.")
     if verb not in {"GET", "HEAD", "OPTIONS"}:
         if policy.get("token_scope") != "control":
             raise PermissionError("This MCP connection uses a read-only API token. Create a control token to make changes.")
-        if _is_delete_action(verb, normalized) and not policy.get("allow_deletes"):
+        if (operation.get("x-vaos-deletion-action") or _is_delete_action(verb, normalized)) and not policy.get("allow_deletes"):
             raise PermissionError("Deletion and revoke actions are disabled in VAOS Settings.")
-        if _is_sensitive_action(verb, normalized) and not policy.get("allow_sensitive"):
+        if (operation.get("x-vaos-sensitive-action") or _is_sensitive_action(verb, normalized)) and not policy.get("allow_sensitive"):
             raise PermissionError("This sensitive action is disabled in VAOS Settings.")
 
 
 def _infer_group(path: str) -> str:
     path = path.casefold()
+    if "/storage-settings" in path or "/ml/samples/storage/" in path:
+        return "storage"
+    if path.startswith("/api/v1/admin/hardware") or path == "/api/v1/admin/status" or path.endswith(("/capabilities", "/releases")):
+        return "diagnostics"
     if path.endswith("/health"):
         return "diagnostics"
     if "/observability" in path or "/statistics" in path:
@@ -567,7 +584,7 @@ def _infer_group(path: str) -> str:
         ("/tracking/rules", "events"), ("/tracking/events", "events"),
         ("/samples", "review"), ("/review", "review"), ("/capture", "review"),
         ("/train", "training"), ("/history", "training"), ("/logs", "training"),
-        ("/datasets", "datasets"), ("/dataset", "datasets"), ("/engine-settings", "settings"),
+        ("/datasets", "datasets"), ("/dataset", "datasets"), ("/engine-settings", "settings"), ("/storage-settings", "settings"),
         ("/model-selection", "settings"), ("/model", "models"), ("/huggingface", "models"),
         ("/enrichment", "models"), ("/tunnel", "tunnels"), ("/admin-tunnel", "tunnels"), ("/video-review", "video"),
         ("/services/", "settings"),
@@ -579,7 +596,7 @@ def _infer_group(path: str) -> str:
 
 
 def _is_delete_action(method: str, path: str) -> bool:
-    return method == "DELETE" or path.endswith("/revoke")
+    return method == "DELETE" or path.endswith(("/revoke", "/samples/storage/transfer"))
 
 
 def _is_sensitive_read(method: str, path: str) -> bool:
@@ -588,7 +605,7 @@ def _is_sensitive_read(method: str, path: str) -> bool:
     exact = {
         "/api/v1/admin/cameras", "/api/v1/admin/tunnel", "/api/v1/admin/admin-tunnel",
         "/api/v1/admin/participants", "/api/v1/admin/events", "/api/v1/admin/tracking/rules",
-        "/api/v1/admin/tracking/events",
+        "/api/v1/admin/tracking/events", "/api/v1/admin/status",
     }
     return path in exact or path.startswith(("/api/v1/admin/tracking/rules/", "/api/v1/admin/tracking/events/", "/api/v1/admin/observability/events", "/api/v1/admin/observability/lifecycle", "/api/v1/admin/observability/security-audit", "/api/v1/admin/observability/reports", "/api/v1/admin/observability/integrations")) or any(path.startswith(prefix) and path.endswith(suffix) for prefix, suffix in (
         ("/api/v1/admin/participants/", ""), ("/api/v1/admin/cameras/", "/qr"),
@@ -609,7 +626,7 @@ def _is_sensitive_action(method: str, path: str) -> bool:
         return True
     return path == "/api/v1/admin/cameras" or any(part in path for part in (
         "/services/restart", "/tunnel/", "/admin-tunnel/", "/train/stop", "/observability/retention", "/observability/reports", "/observability/integrations",
-        "/ml/train", "/ml/enrichment", "/ml/datasets/prepare", "/ml/datasets/import",
+        "/ml/samples/storage/transfer", "/ml/train", "/ml/enrichment", "/ml/datasets/prepare", "/ml/datasets/import",
         "/ml/model-sources", "/ml/capture", "/model-selection", "/huggingface-models",
         "/video-review/sessions", "/participants", "/enrollment-links", "/enroll/", "/camera/",
     ))
@@ -643,6 +660,122 @@ def vaos_api_request(method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"], p
 
 def _observability_read(path: str) -> str:
     return vaos_api_request("GET", path)
+
+
+@_instrument_tool("vaos_get_host_telemetry")
+def vaos_get_host_telemetry() -> str:
+    """Read OS-selected CPU/GPU/RAM and host counters without camera tokens or identity data. Missing sensors stay unavailable."""
+    return vaos_api_request("GET", "/api/v1/admin/hardware/telemetry")
+
+
+@_instrument_tool("vaos_get_daksh_status")
+def vaos_get_daksh_status() -> str:
+    """Read Daksh engine availability, supervision incidents and resource leases; no detector training is started."""
+    return vaos_api_request("GET", "/api/v1/admin/training-adviser/status")
+
+
+@_instrument_tool("vaos_control_daksh_engine")
+def vaos_control_daksh_engine(action: Literal["start","stop"], approval_id: str = "") -> str:
+    """Request Daksh engine start/stop, not detector training stop. Sensitive control and human approval required."""
+    if action not in {'start','stop'}:raise ValueError('Choose start or stop.')
+    return vaos_api_request("POST", "/api/v1/admin/training-adviser/engine/"+action,"{}",approval_id)
+
+
+@_instrument_tool("vaos_list_daksh_jobs")
+def vaos_list_daksh_jobs() -> str:
+    """Inspect Daksh calibration/retraining jobs and failure reasons. Do not retry or create jobs automatically."""
+    return vaos_api_request("GET", "/api/v1/admin/training-adviser/jobs")
+
+
+@_instrument_tool("vaos_get_capabilities")
+def vaos_get_capabilities() -> str:
+    """Inspect running feature contracts and this token's effective policy. No settings are changed."""
+    return vaos_api_request("GET", "/api/v1/admin/capabilities")
+
+
+@_instrument_tool("vaos_list_samples")
+def vaos_list_samples(label: str = "", review_state: Literal["pending","later","confirmed","corrected","rejected","unknown","reviewable","all"] = "pending", limit: int = 10, offset: int = 0, after: str = "", before: str = "") -> str:
+    """List up to 100 sample metadata records without training logs. Optional offset-aware time range; no images or mutations."""
+    if not 1<=limit<=100 or offset<0:raise ValueError("Choose limit 1–100 and a nonnegative offset.")
+    query=urllib.parse.urlencode({k:v for k,v in {'label':label,'review_state':review_state,'limit':limit,'offset':offset,'after':after,'before':before}.items() if v!=''})
+    return vaos_api_request("GET", "/api/v1/admin/ml/samples/list?"+query)
+
+
+@_instrument_tool("vaos_get_sample_image")
+def vaos_get_sample_image(sample_id: int) -> str:
+    """Read one private sample preview as bounded base64 response data. Requires global and token sensitive-read grants."""
+    if type(sample_id) is not int or sample_id<1:raise ValueError('Sample ID must be a positive integer.')
+    return vaos_api_request("GET",f"/api/v1/admin/ml/samples/{sample_id}/image")
+
+
+@_instrument_tool("vaos_review_sample")
+def vaos_review_sample(sample_id: int, choice: Literal["correct","incorrect","reject","dont_know","later"], label: str = "", approval_id: str = "") -> str:
+    """Request a sample review. Use incorrect with a corrected label; control access and human approval are required."""
+    if type(sample_id) is not int or sample_id<1:raise ValueError('Sample ID must be a positive integer.')
+    return vaos_api_request("POST",f"/api/v1/admin/ml/samples/{sample_id}/review",json.dumps({'choice':choice,'label':label},separators=(',',':')),approval_id)
+
+
+@_instrument_tool("vaos_get_sample_readiness")
+def vaos_get_sample_readiness() -> str:
+    """Read confirmed-camera sample readiness, precise class counts and separately scoped installed-model validation."""
+    return vaos_api_request("GET", "/api/v1/admin/ml/samples/readiness")
+
+
+@_instrument_tool("vaos_get_training_status")
+def vaos_get_training_status() -> str:
+    """Read current training progress, requested/effective batch, losses and host metrics without historical logs."""
+    return vaos_api_request("GET", "/api/v1/admin/ml/train-status")
+
+
+@_instrument_tool("vaos_check_updates")
+def vaos_check_updates(refresh: bool = False) -> str:
+    """Check release availability only; never download, install or restart VAOS."""
+    return vaos_api_request("GET", "/api/v1/admin/releases?refresh="+str(refresh).lower())
+
+
+@_instrument_tool("vaos_get_storage_settings")
+def vaos_get_storage_settings() -> str:
+    """Read sample cap, application budget, free-space ceiling and projected capacity. Storage capability required."""
+    return vaos_api_request("GET", "/api/v1/admin/storage-settings")
+
+
+@_instrument_tool("vaos_set_storage_limits")
+def vaos_set_storage_limits(sample_limit: int, budget_bytes: int, approval_id: str = "") -> str:
+    """Request storage limits. Cannot go below current count/usage or above the 75% free-space ceiling. Human approval required."""
+    return vaos_api_request("POST", "/api/v1/admin/storage-settings",json.dumps({'sample_limit':sample_limit,'budget_bytes':budget_bytes},separators=(',',':')),approval_id)
+
+
+@_instrument_tool("vaos_preview_sample_storage")
+def vaos_preview_sample_storage(after: str, before: str) -> str:
+    """Read counts, exact image bytes, estimated SQLite space and a 10-minute preview token. UTC/offset-aware start inclusive, end exclusive."""
+    return vaos_api_request("GET", "/api/v1/admin/ml/samples/storage/preview?"+urllib.parse.urlencode({'after':after,'before':before}))
+
+
+@_instrument_tool("vaos_list_sample_storage_volumes")
+def vaos_list_sample_storage_volumes() -> str:
+    """List permitted attached external destinations and free bytes. Does not copy samples."""
+    return vaos_api_request("GET", "/api/v1/admin/ml/samples/storage/volumes")
+
+
+@_instrument_tool("vaos_delete_sample_range")
+def vaos_delete_sample_range(after: str, before: str, preview_token: str, confirm_count: int, approval_id: str = "") -> str:
+    """Request deletion of an exact previewed sample range. Requires deletion/control permission and human approval; poll the returned job ID."""
+    body={'after':after,'before':before,'preview_token':preview_token,'confirm_count':confirm_count}
+    return vaos_api_request("DELETE", "/api/v1/admin/ml/samples/storage/range",json.dumps(body,separators=(',',':')),approval_id)
+
+
+@_instrument_tool("vaos_transfer_sample_range")
+def vaos_transfer_sample_range(after: str, before: str, preview_token: str, confirm_count: int, volume_id: str, approval_id: str = "") -> str:
+    """Request verified external archive then local removal. Needs private-image read, sensitive-action/deletion/control grants and human approval. Poll job status."""
+    body={'after':after,'before':before,'preview_token':preview_token,'confirm_count':confirm_count,'volume_id':volume_id}
+    return vaos_api_request("POST", "/api/v1/admin/ml/samples/storage/transfer",json.dumps(body,separators=(',',':')),approval_id)
+
+
+@_instrument_tool("vaos_get_sample_storage_job")
+def vaos_get_sample_storage_job(job_id: str) -> str:
+    """Read this token's storage job progress and complete/copy_only/failed result. Never equate queued with completed."""
+    if not re.fullmatch(r'[a-f0-9]{32}',job_id):raise ValueError('Storage job ID must be 32 lowercase hexadecimal characters.')
+    return vaos_api_request("GET", "/api/v1/admin/ml/samples/storage/jobs/"+job_id)
 
 
 @_instrument_tool("vaos_get_statistics")

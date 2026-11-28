@@ -1,19 +1,19 @@
 {% set current_path = request.url.path %}
-{% set training_activity = current_path == '/training' and request.query_params.get('view') == 'activity' %}
+{% set running_parts = (version|default('0.0.0')).split('-')[0].split('.')|map('int')|list %}
+{% set detection_path = '/detection' %}
+{% set detection_active = current_path == '/detection' or (current_path == '/training' and request.query_params.get('view') == 'detection') %}
+{% set training_activity = current_path == '/training/activity' or (current_path == '/training' and request.query_params.get('view') == 'activity') %}
 <nav class="primary-nav" aria-label="Main navigation">
   <a class="nav-link{% if current_path == '/' %} active{% endif %}" href="/"{% if current_path == '/' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Control room</span></a>
-  <a class="nav-link{% if current_path == '/detection' %} active{% endif %}" href="/detection"{% if current_path == '/detection' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">Detection</span></a>
-  <a class="nav-link{% if current_path == '/training' and not training_activity %} active{% endif %}" href="/training"{% if current_path == '/training' and not training_activity %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">ML training</span></a>
+  <a class="nav-link{% if detection_active %} active{% endif %}" href="{{ detection_path }}"{% if detection_active %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">Detection</span></a>
+  <a class="nav-link{% if current_path == '/training' and not training_activity and not detection_active %} active{% endif %}" href="/training"{% if current_path == '/training' and not training_activity and not detection_active %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">ML training</span></a>
+  <a class="nav-link{% if training_activity %} active{% endif %}" href="/training?view=activity"{% if training_activity %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">≋</span><span class="nav-label">Training activity</span></a>
   <a class="nav-link{% if current_path == '/video-review' %} active{% endif %}" href="/video-review"{% if current_path == '/video-review' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▶</span><span class="nav-label">Video review</span></a>
   <a class="nav-link{% if current_path == '/datasets' %} active{% endif %}" href="/datasets"{% if current_path == '/datasets' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▧</span><span class="nav-label">Dataset preparation</span></a>
-  <a class="nav-link{% if current_path == '/hardware' %} active{% endif %}" href="/hardware"{% if current_path == '/hardware' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">◫</span><span class="nav-label">Hardware</span></a>
   <a class="nav-link{% if current_path == '/tracking' %} active{% endif %}" href="/tracking"{% if current_path == '/tracking' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">Tracking rules</span></a>
   <a class="nav-link{% if current_path == '/projects' %} active{% endif %}" href="/projects"{% if current_path == '/projects' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">◇</span><span class="nav-label">Project bundles</span></a>
-  <a class="nav-link{% if training_activity %} active{% endif %}" href="/training?view=activity"{% if training_activity %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">≋</span><span class="nav-label">Training activity</span></a>
-  <a class="nav-link{% if current_path == '/settings' %} active{% endif %}" href="/settings"{% if current_path == '/settings' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Settings</span></a>
   <a class="nav-link{% if current_path == '/statistics' %} active{% endif %}" href="/statistics"{% if current_path == '/statistics' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Statistics &amp; observability</span></a>
   <a class="nav-link{% if current_path == '/api-explorer' %} active{% endif %}" href="/api-explorer"{% if current_path == '/api-explorer' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">⌘</span><span class="nav-label">API Explorer</span></a>
-  <a class="nav-link{% if current_path == '/about' %} active{% endif %}" href="/about"{% if current_path == '/about' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">ⓘ</span><span class="nav-label">About VAOS</span></a>
 </nav>
 
-<script defer src="/static/release_updates.js?v=1"></script>
+<script defer src="/static/release_updates.js?v=2"></script>

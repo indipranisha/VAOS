@@ -1,0 +1,67 @@
+{
+  "version": "1.3.24",
+  "date": "2026-11-29",
+  "timezone": "Asia/Kolkata",
+  "python": {
+    "passed": 445,
+    "seconds": 36.376
+  },
+  "javascript": {
+    "passed": 32,
+    "failed": 0,
+    "skipped": 0
+  },
+  "browser": {
+    "pages": 13,
+    "accessibility_cases": 52,
+    "local_links": 138,
+    "errors": [],
+    "failures": [],
+    "wcag_tags": [
+      "wcag2a",
+      "wcag2aa",
+      "wcag21aa"
+    ],
+    "gpu_acceleration": false
+  },
+  "interactive_acceptance": {
+    "checks": [
+      "Browser login",
+      "Three summary cards / two training columns at 1440 and 1024px",
+      "1\u201310 image batch slider accepts all values without starting training",
+      "Training stacks on mobile",
+      "Class distribution modal opens and dismisses with Escape",
+      "Zoom preview previous/next keyboard navigation and five review actions",
+      "Storage measurements complete and enable inputs",
+      "Sample cap below current count cannot be saved",
+      "Over-budget storage allocation cannot be saved",
+      "Day preview returns synthetic count and size",
+      "All eight observability sections start collapsed",
+      "Live event stream starts collapsed",
+      "Hardware modal opens, closes and unloads iframe",
+      "Legacy Detection URL redirects to canonical path",
+      "Logout revokes session and protects Settings"
+    ],
+    "count": 15
+  },
+  "bounded_api_load": {
+    "requests": 40,
+    "concurrency": 4,
+    "errors": 0,
+    "p50_ms": 12.8,
+    "p95_ms": 24.3,
+    "maximum_ms": 46.9,
+    "scope": "isolated empty database; shared host under existing training; not a production capacity benchmark"
+  },
+  "npm_advisories": 0,
+  "limitations": [
+    "LinkedIn blocks automated reachability checks (999).",
+    "No physical external USB volume or vendor SIEM receiver certified.",
+    "No new real GPU model training performed; active training untouched.",
+    "GitHub cross-platform and CPU-container results are recorded in release notes."
+  ],
+  "python_dependency_audit": {
+    "packages": 83,
+    "known_advisories": 0
+  }
+}

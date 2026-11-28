@@ -11,6 +11,11 @@ from datetime import datetime, timezone
 
 REPOSITORY = 'https://github.com/indipranisha/VAOS'
 API_URL = 'https://api.github.com/repos/indipranisha/VAOS/releases/latest'
+LATEST_URL = REPOSITORY + '/releases/latest'
+SUCCESS_CACHE_SECONDS = 3600
+FAILURE_CACHE_SECONDS = 30
+NETWORK_BUDGET_SECONDS = 4
+API_TIMEOUT_SECONDS = 2
 _lock = threading.Lock()
 _cached = None
 _checked = 0.0
@@ -32,20 +37,22 @@ def _newer(latest, installed):
     except (ValueError,TypeError):return False
 
 
-def check_release(installed):
-    """Cache successes and failures for one hour; send no credentials or local data."""
+def check_release(installed, *, force=False):
+    """Cache successful checks for an hour, failures briefly; manual checks retry."""
     global _cached, _checked
     if os.getenv('VAOS_UPDATE_CHECK', '1').lower() in ('0', 'false', 'off'):
         return {'status': 'disabled', 'installed': installed}
     with _lock:
-        if _cached is not None and time.monotonic() - _checked < 3600:
+        ttl = SUCCESS_CACHE_SECONDS if _cached and _cached.get('status') in {'ok', 'no_release'} else FAILURE_CACHE_SECONDS
+        if not force and _cached is not None and time.monotonic() - _checked < ttl:
             return {**_cached, 'installed': installed, 'update_available': bool(_cached.get('latest') and _newer(_cached['latest'],installed))}
         result = {'status': 'unavailable', 'update_available': False,
                   'releases_url': REPOSITORY + '/releases',
                   'checked_at': datetime.now(timezone.utc).isoformat()}
+        deadline = time.monotonic() + NETWORK_BUDGET_SECONDS
         request = urllib.request.Request(API_URL, headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'VAOS-release-check'})
         try:
-            with urllib.request.urlopen(request, timeout=4) as response:
+            with urllib.request.urlopen(request, timeout=API_TIMEOUT_SECONDS) as response:
                 raw = response.read(512001)
             if len(raw) > 512000:
                 raise ValueError('Release response too large')
@@ -61,6 +68,27 @@ def check_release(installed):
         except urllib.error.HTTPError as error:
             if error.code == 404:
                 result['status'] = 'no_release'
+            elif error.code in {403, 429}:
+                result['status'] = 'rate_limited'
+                # GitHub's documented latest-release permalink avoids the public
+                # REST quota. No credentials are attached, and HTML is not parsed.
+                remaining = deadline - time.monotonic()
+                if remaining > 0:
+                    fallback = urllib.request.Request(LATEST_URL, headers={'User-Agent':'VAOS-release-check'}, method='HEAD')
+                    try:
+                        with urllib.request.urlopen(fallback, timeout=remaining) as response:
+                            final_url = response.geturl()
+                        prefix = REPOSITORY + '/releases/tag/'
+                        if not isinstance(final_url, str) or not final_url.startswith(prefix):
+                            raise ValueError('Unexpected latest-release destination')
+                        latest = final_url[len(prefix):]
+                        version_tuple(latest)
+                        result.update(status='ok', latest=latest.lstrip('v'), source='github_latest_permalink',
+                                      release_url=prefix+latest, update_available=_newer(latest,installed))
+                    except urllib.error.HTTPError as fallback_error:
+                        if fallback_error.code == 404:result['status']='no_release'
+                    except (OSError, ValueError, TypeError, AttributeError):
+                        pass
         except (OSError, ValueError, TypeError, AttributeError):
             pass
         _cached, _checked = result, time.monotonic()

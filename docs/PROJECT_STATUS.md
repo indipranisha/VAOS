@@ -1,5 +1,7 @@
 # Current release: VAOS 1.3.3 stable
 
+> Current release: **1.3.24**. See [release notes](RELEASE_NOTES_1.3.24.md) and [validation](VALIDATION_1.3.24.md). Earlier dated assessments below remain historical; current storage and API/MCP changes are documented in [storage](STORAGE.md), [sample management](SAMPLE_STORAGE.md) and [feature contracts](API_MCP_FEATURES.md).
+
 The maintained release record is [1.3.3 release notes](RELEASE_NOTES_1.3.3.md), with current [acceptance evidence](VALIDATION_1.3.3.md). The assessments below describe earlier development snapshots; they do not describe the current source version. Native hardware limitations still apply as documented for 1.3.3.
 
 ---

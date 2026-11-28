@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>VAOS · Statistics &amp; Observability</title>
-  <link rel="stylesheet" href="/static/style.css?v=vaos-1.1.0-ui-accessibility">
+  <link rel="stylesheet" href="/static/style.css?v=vaos-1.1.0-ui-accessibility&amp;ui-layout=account-observability-1">
   <link rel="icon" type="image/png" href="/static/vaos-logo.png?v=1">
 </head>
 <body class="training-shell">
@@ -13,13 +13,14 @@
     <a class="brand-lockup" href="/" aria-label="VAOS dashboard"><img class="vaos-brand-image" src="/static/vaos-logo.png?v=1" alt="VAOS"></a>
     <p class="sidebar-subtitle">SYSTEM INSIGHTS</p>
     {% include "_admin_navigation.html" %}
-    <div class="sidebar-bottom"><div class="admin-sidebar-tools"><button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" title="Switch between dark and light mode"><span aria-hidden="true">☼</span><span id="theme-toggle-label">Light mode</span></button></div><div class="sidebar-system"><span class="status-dot"></span><span>Local statistics</span><span class="version-chip">v{{ version }}</span></div></div>
+    <div class="sidebar-bottom">{% include "_account_menu.html" %}<div class="admin-sidebar-tools"><button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" title="Switch between dark and light mode"><span aria-hidden="true">☼</span><span id="theme-toggle-label">Light mode</span></button></div><div class="sidebar-system"><span class="status-dot"></span><span>Local statistics</span><span class="version-chip">v{{ version }}</span></div></div>
   </header>
   <main id="obs-main" class="page-wrap observability-page" tabindex="-1">
     <section class="observability-header">
       <div><p class="eyebrow">SYSTEM INSIGHTS / PERSISTENT ACTIVITY</p><h1>Statistics &amp; Observability</h1><p class="lead">Review what this VAOS installation has actually recorded across starts, training, hardware and service activity. Missing sensors and older unrecorded history are shown as unavailable.</p></div>
       <div class="observability-actions"><label for="obs-period">Time period</label><select id="obs-period"><option value="lifetime">Lifetime</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="custom">Custom UTC range</option></select><button id="obs-refresh" class="button button-secondary" type="button">Refresh</button></div>
     </section>
+    <nav class="observability-jump-nav" aria-label="Statistics sections"><a href="#obs-metrics-section" aria-controls="obs-metrics-section" aria-expanded="false">Metric explorer</a><a href="#obs-series-section" aria-controls="obs-series-section" aria-expanded="false">Metric history</a><a href="#obs-lifecycle-section" aria-controls="obs-lifecycle-section" aria-expanded="false">Application lifecycle</a><a href="#obs-logs-section" aria-controls="obs-logs-section" aria-expanded="false">Log explorer</a><a href="#obs-audit-section" aria-controls="obs-audit-section" aria-expanded="false">Security events</a><a href="#obs-retention-section" aria-controls="obs-retention-section" aria-expanded="false">Data retention</a><a href="#obs-report-section" aria-controls="obs-report-section" aria-expanded="false">Reports &amp; exports</a><a href="#obs-siem-section" aria-controls="obs-siem-section" aria-expanded="false">SIEM &amp; SOAR integrations</a></nav>
     <div id="obs-custom-range" class="observability-custom-range hidden"><label>From (your local time)<input id="obs-after" type="datetime-local"></label><label>To (your local time, exclusive)<input id="obs-before" type="datetime-local"></label><button id="obs-apply-range" class="button button-secondary" type="button">Apply range</button><span class="helper">Your selected times are converted to UTC before querying VAOS.</span></div>
     <p id="obs-status" class="result-box" role="status" aria-live="polite">Loading locally recorded statistics…</p>
     <p id="obs-installation-note" class="helper"></p>
@@ -30,14 +31,14 @@
       <div id="obs-kpis" class="observability-kpis" aria-live="polite"></div>
     </section>
 
-    <section class="panel section-panel" aria-labelledby="obs-metrics-title">
-      <div class="section-title-row"><div><p class="eyebrow">DEFINITIONS &amp; PROVENANCE</p><h2 id="obs-metrics-title">Metric explorer</h2></div><div class="observability-actions"><label for="obs-metric-search">Search metrics</label><input id="obs-metric-search" type="search" placeholder="e.g. DFL loss, GPU energy"><button id="obs-expand-metric-groups" class="button button-secondary button-small" type="button" aria-controls="obs-metric-groups">Expand all</button><button id="obs-collapse-metric-groups" class="button button-secondary button-small" type="button" aria-controls="obs-metric-groups">Collapse all</button></div></div>
+    <details class="panel section-panel" aria-labelledby="obs-metrics-title" id="obs-metrics-section"><summary class="observability-panel-summary"><h2 id="obs-metrics-title">Metric explorer</h2></summary>
+      <div class="section-title-row"><div class="observability-actions"><label for="obs-metric-search">Search metrics</label><input id="obs-metric-search" type="search" placeholder="e.g. DFL loss, GPU energy"><button id="obs-expand-metric-groups" class="button button-secondary button-small" type="button" aria-controls="obs-metric-groups">Expand all</button><button id="obs-collapse-metric-groups" class="button button-secondary button-small" type="button" aria-controls="obs-metric-groups">Collapse all</button></div></div>
       <p class="helper">Each metric shows its unit, source, scope and whether VAOS has data for it. “Unavailable” means it has not been reliably recorded; it does not mean zero.</p>
       <div id="obs-metric-groups" class="observability-metric-groups"><p class="empty-state">Loading metric definitions…</p></div>
-    </section>
+    </details>
 
-    <section class="panel section-panel" aria-labelledby="obs-series-title">
-      <div class="section-title-row"><div><p class="eyebrow">RECORDED VALUES</p><h2 id="obs-series-title">Metric history</h2></div><div class="observability-actions"><label for="obs-series-metric">Metric<select id="obs-series-metric"><option value="">No recorded metrics yet</option></select></label><label for="obs-series-group-by">Group lines by<select id="obs-series-group-by"><option value="">All values together</option></select></label><label for="obs-dimension-key">Filter dimension<select id="obs-dimension-key"><option value="">No dimension filter</option></select></label><label for="obs-dimension-value">Exact value<input id="obs-dimension-value" maxlength="120" placeholder="Optional"></label><label for="obs-series-aggregation">Aggregation<select id="obs-series-aggregation"><option value="raw">Raw points</option></select></label><label for="obs-series-interval">Time bucket<select id="obs-series-interval"><option value="minute">1 minute</option><option value="5min">5 minutes</option><option value="hour" selected>1 hour</option><option value="day">1 day</option></select></label></div></div>
+    <details class="panel section-panel" aria-labelledby="obs-series-title" id="obs-series-section"><summary class="observability-panel-summary"><h2 id="obs-series-title">Metric history</h2></summary>
+      <div class="section-title-row"><div class="observability-actions"><label for="obs-series-metric">Metric<select id="obs-series-metric"><option value="">No recorded metrics yet</option></select></label><label for="obs-series-group-by">Group lines by<select id="obs-series-group-by"><option value="">All values together</option></select></label><label for="obs-dimension-key">Filter dimension<select id="obs-dimension-key"><option value="">No dimension filter</option></select></label><label for="obs-dimension-value">Exact value<input id="obs-dimension-value" maxlength="120" placeholder="Optional"></label><label for="obs-series-aggregation">Aggregation<select id="obs-series-aggregation"><option value="raw">Raw points</option></select></label><label for="obs-series-interval">Time bucket<select id="obs-series-interval"><option value="minute">1 minute</option><option value="5min">5 minutes</option><option value="hour" selected>1 hour</option><option value="day">1 day</option></select></label></div></div>
       <p class="helper">Group lines only by dimensions supported by the selected metric. Counter events can be summed; gauge choices follow each metric’s declared meaning. Exact filters apply before aggregation. Raw and grouped history is bounded to the newest 1,000 returned points; narrow the time range when the page reports truncation.</p>
       <div id="obs-series-status" class="helper" role="status" aria-live="polite">Select a metric to load its history.</div>
       <div class="observability-view-toggle" role="group" aria-label="Metric history view">
@@ -48,17 +49,17 @@
       <p id="obs-series-export-status" class="helper" role="status" aria-live="polite">Metric exports use the central audited report service and the current metric controls.</p>
       <div id="obs-series-chart-panel"><svg id="obs-series-chart" class="observability-chart" viewBox="0 0 900 240" role="img" aria-labelledby="obs-chart-title obs-chart-desc"><title id="obs-chart-title">Recorded metric history</title><desc id="obs-chart-desc">The chart will show recorded values over time.</desc><g id="obs-chart-content"></g></svg><div id="obs-series-legend" class="observability-chart-legend" role="list" aria-label="Metric chart series"></div></div>
       <div id="obs-series-table-panel" class="hidden"><div class="observability-table-wrap"><table class="observability-table"><caption class="sr-only">Most recent recorded metric observations</caption><thead><tr><th scope="col">Timestamp (UTC)</th><th scope="col">Value</th><th scope="col">Dimensions</th><th scope="col">Source / provenance</th></tr></thead><tbody id="obs-series-rows"><tr><td colspan="4">No metric selected.</td></tr></tbody></table></div></div>
-    </section>
+    </details>
 
-    <section class="panel section-panel" aria-labelledby="obs-lifecycle-title">
-      <div class="section-title-row"><div><p class="eyebrow">PROCESS HISTORY</p><h2 id="obs-lifecycle-title">Application lifecycle</h2></div><button id="obs-session-older" class="button button-secondary button-small" type="button" disabled>Load older sessions</button></div>
+    <details class="panel section-panel" aria-labelledby="obs-lifecycle-title" id="obs-lifecycle-section"><summary class="observability-panel-summary"><h2 id="obs-lifecycle-title">Application lifecycle</h2></summary>
+      <div class="section-title-row"><button id="obs-session-older" class="button button-secondary button-small" type="button" disabled>Load older sessions</button></div>
       <p class="helper">An expired heartbeat is labelled “Unknown”; VAOS does not claim a crash unless the operating system or a verified exit event proves it.</p>
       <p id="obs-session-message" class="helper" role="status" aria-live="polite">Loading lifecycle records…</p>
       <div class="observability-table-wrap"><table class="observability-table"><caption class="sr-only">VAOS process sessions and their shutdown status</caption><thead><tr><th scope="col">Started (UTC)</th><th scope="col">Component</th><th scope="col">Version</th><th scope="col">Last heartbeat (UTC)</th><th scope="col">Shutdown</th><th scope="col">Known duration</th></tr></thead><tbody id="obs-session-rows"><tr><td colspan="6">Loading lifecycle records…</td></tr></tbody></table></div>
-    </section>
+    </details>
 
-    <section class="panel section-panel" aria-labelledby="obs-logs-title">
-      <div class="section-title-row"><div><p class="eyebrow">PERSISTENT REDACTED EVENTS</p><h2 id="obs-logs-title">Log explorer</h2></div><div class="inline-actions"><button id="obs-log-tail-toggle" class="button button-secondary button-small" type="button" aria-pressed="false">Start live tail</button><button id="obs-log-next" class="button button-secondary button-small" type="button" disabled>Next page</button></div></div>
+    <details class="panel section-panel" aria-labelledby="obs-logs-title" id="obs-logs-section"><summary class="observability-panel-summary"><h2 id="obs-logs-title">Log explorer</h2></summary>
+      <div class="section-title-row"><div class="inline-actions"><button id="obs-log-tail-toggle" class="button button-secondary button-small" type="button" aria-pressed="false">Start live tail</button><button id="obs-log-next" class="button button-secondary button-small" type="button" disabled>Next page</button></div></div>
       <form id="obs-log-filters" class="observability-filters">
         <label for="obs-log-search">Search text<input id="obs-log-search" type="search" maxlength="200" placeholder="Search message or event type"></label>
         <label for="obs-log-level">Severity<select id="obs-log-level"><option value="">All levels</option><option>DEBUG</option><option>INFO</option><option>WARNING</option><option>ERROR</option><option>CRITICAL</option></select></label>
@@ -88,10 +89,10 @@
       <p id="obs-log-live-status" class="helper" role="status" aria-live="polite">Live tail is paused. It polls the newest filtered events every 3 seconds while active. Correlation IDs are optional exact-match values, not universal trace IDs.</p>
       <div id="obs-log-message" class="helper" role="status" aria-live="polite"></div>
       <div class="observability-table-wrap"><table class="observability-table"><caption class="sr-only">Filtered VAOS operational event records</caption><thead><tr><th scope="col">Timestamp (UTC)</th><th scope="col">Level</th><th scope="col">Component / event</th><th scope="col">Message and safe details</th></tr></thead><tbody id="obs-log-rows"><tr><td colspan="4">Loading event records…</td></tr></tbody></table></div>
-    </section>
+    </details>
 
-    <section class="panel section-panel" aria-labelledby="obs-audit-title">
-      <div class="section-title-row"><div><p class="eyebrow">APPEND-ONLY SECURITY AUDIT</p><h2 id="obs-audit-title">Security events</h2></div><button id="obs-audit-verify" class="button button-secondary button-small" type="button">Verify audit integrity</button></div>
+    <details class="panel section-panel" aria-labelledby="obs-audit-title" id="obs-audit-section"><summary class="observability-panel-summary"><h2 id="obs-audit-title">Security events</h2></summary>
+      <div class="section-title-row"><button id="obs-audit-verify" class="button button-secondary button-small" type="button">Verify audit integrity</button></div>
       <p class="helper">This chain detects edits to recorded audit rows. It does not protect the file from a local administrator who can replace the database.</p>
       <p id="obs-audit-integrity" class="helper" role="status" aria-live="polite">Integrity has not been checked in this page session.</p>
       <form id="obs-audit-filters" class="observability-filters">
@@ -105,10 +106,10 @@
       </form>
       <p id="obs-audit-message" class="helper" role="status" aria-live="polite"></p>
       <div class="observability-table-wrap"><table class="observability-table"><caption class="sr-only">Filtered append-only VAOS security audit events</caption><thead><tr><th scope="col">Timestamp (UTC)</th><th scope="col">Outcome</th><th scope="col">Component / event</th><th scope="col">Actor reference</th><th scope="col">Details</th><th scope="col">Chain hash</th></tr></thead><tbody id="obs-audit-rows"><tr><td colspan="6">Loading security audit events…</td></tr></tbody></table></div>
-    </section>
+    </details>
 
-    <section class="panel section-panel" aria-labelledby="obs-retention-title">
-      <div class="section-title-row"><div><p class="eyebrow">LOCAL DATA POLICY</p><h2 id="obs-retention-title">Data retention</h2></div><span id="obs-retention-summary" class="subtle-tag">Loading policy</span></div>
+    <details class="panel section-panel" aria-labelledby="obs-retention-title" id="obs-retention-section"><summary class="observability-panel-summary"><h2 id="obs-retention-title">Data retention</h2></summary>
+      <div class="section-title-row"><span id="obs-retention-summary" class="subtle-tag">Loading policy</span></div>
       <p id="obs-retention-warning" class="helper">Choose how long VAOS keeps event details, metric samples and completed delivery history. A shorter period can permanently redact or remove older operational details. Increasing a period does not restore details already expired. Lifetime counters and the append-only security audit are kept. Generated report files are separate copies: they remain available until their own 24-hour expiry and are not removed by this cleanup.</p>
       <form id="obs-retention-form" class="observability-filters">
         <label for="obs-retention-events">Operational event details<select id="obs-retention-events" disabled><option value="30">30 days</option><option value="90">90 days</option><option value="180">180 days</option><option value="365">365 days</option></select><span class="helper">Older event text and metadata are redacted; counter totals remain.</span></label>
@@ -118,10 +119,10 @@
         <button id="obs-retention-apply" class="button button-secondary" type="button" disabled>Apply cleanup now</button>
       </form>
       <p id="obs-retention-message" class="helper" role="status" aria-live="polite">Loading the current retention policy…</p>
-    </section>
+    </details>
 
-    <section id="obs-report-section" class="panel section-panel" aria-labelledby="obs-reports-title">
-      <div class="section-title-row"><div><p class="eyebrow">CENTRAL REPORT SERVICE</p><h2 id="obs-reports-title">Reports &amp; exports</h2></div><span class="subtle-tag">CSV · PDF · expires 24 hours after request</span></div>
+    <details id="obs-report-section" class="panel section-panel" aria-labelledby="obs-reports-title"><summary class="observability-panel-summary"><h2 id="obs-reports-title">Reports &amp; exports</h2></summary>
+      <div class="section-title-row"><span class="subtle-tag">CSV · PDF · expires 24 hours after request</span></div>
       <p class="helper">Reports are generated in the background from the same filtered, redacted records shown here. Security-event exports require an administrator session or an API token with sensitive-read access enabled. VAOS records report requests and downloads.</p>
       <form id="obs-report-form" class="observability-filters">
         <label for="obs-report-type">Report type<select id="obs-report-type"><option value="">Loading report types…</option></select></label>
@@ -141,10 +142,10 @@
         <p id="obs-report-coverage" class="helper" role="status" aria-live="polite">Report coverage will be shown after the available types load. Empty sources are reported as unavailable, not as zero.</p>
         <p id="obs-report-message" class="helper" role="status" aria-live="polite">Choose a report type and format.</p>
         <div class="observability-table-wrap"><table class="observability-table"><caption class="sr-only">Background report jobs and their completion status</caption><thead><tr><th scope="col">Requested (UTC)</th><th scope="col">Report</th><th scope="col">Filters</th><th scope="col">Status</th><th scope="col">Progress</th><th scope="col">Expires (UTC)</th><th scope="col">Actions</th></tr></thead><tbody id="obs-report-rows"><tr><td colspan="7">Loading reports…</td></tr></tbody></table></div>
-    </section>
+    </details>
 
-    <section class="panel section-panel" aria-labelledby="obs-siem-title">
-      <div class="section-title-row"><div><p class="eyebrow">OUTBOUND DELIVERY OFF BY DEFAULT</p><h2 id="obs-siem-title">SIEM &amp; SOAR integrations</h2></div><span id="obs-integration-summary" class="subtle-tag">Checking local configuration</span></div>
+    <details class="panel section-panel" aria-labelledby="obs-siem-title" id="obs-siem-section"><summary class="observability-panel-summary"><h2 id="obs-siem-title">SIEM &amp; SOAR integrations</h2></summary>
+      <div class="section-title-row"><span id="obs-integration-summary" class="subtle-tag">Checking local configuration</span></div>
       <p class="helper">Delivery is off by default. You can send redacted security events to a signed HTTPS JSON webhook, an RFC 5424 Syslog TLS receiver, or an OTLP/HTTP JSON logs endpoint. Request bodies, images, credentials and raw camera data are excluded. Destinations must use a public DNS name; HTTPS uses port 443 and Syslog TLS uses port 6514. VAOS validates receiver certificates and pins the resolved public address for each connection. OTLP uses the OpenTelemetry Logs JSON encoding; protocol support does not certify compatibility with any particular SIEM vendor.</p>
       <p class="helper">The delivery queue is capped at 50,000 rows overall and 5,000 pending per destination. If full, VAOS keeps the local security event but skips its external send and counts it as dropped. Terminal delivery history is retained for up to 90 days. Removing a destination clears its endpoint and credential reference while preserving local event history.</p>
       <form id="obs-integration-form" class="observability-filters">
@@ -160,11 +161,12 @@
       <p id="obs-integration-edit-help" class="helper">When editing, re-enter the complete receiver URL. VAOS does not reveal stored URL paths or credential names. Leave the credential field empty to keep its current environment-variable reference when the delivery type is unchanged.</p>
       <p id="obs-integration-message" class="helper" role="status" aria-live="polite">No external destination is required to use VAOS. Enter environment-variable names only; never paste secret values here.</p>
       <div class="observability-table-wrap"><table class="observability-table"><caption class="sr-only">External security-event destination and delivery queue status</caption><thead><tr><th scope="col">Destination</th><th scope="col">Transport</th><th scope="col">State / credential</th><th scope="col">Queue</th><th scope="col">Last successful delivery</th><th scope="col">Actions</th></tr></thead><tbody id="obs-integration-rows"><tr><td colspan="6">Loading integration status…</td></tr></tbody></table></div>
-    </section>
+    </details>
     <p class="helper observability-footnote">VAOS records local observability data only. Where NVIDIA board-power readings are available, GPU energy is estimated from sampled watts; longer sampling gaps are excluded. This is not wall energy or energy attributed to a training job, and GPU utilization is never converted into watts.</p>
     {% include "_creator_attribution.html" %}
   </main>
   <script src="/static/theme.js?v=vaos-1.1.0"></script>
 <script src="/static/observability.js?v=vaos-1.1.0-retention-read-epoch"></script>
+  <script src="/static/section_navigation.js?v=1"></script>
 </body>
 </html>

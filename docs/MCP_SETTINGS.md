@@ -27,7 +27,7 @@ Do not paste the token into Git, a shared document, a screenshot or chat. Revoke
 | Default token lifetime | Sets the preselected expiry for new tokens; issued tokens retain their own expiry. | Use the shortest practical period |
 | Agent action approvals | Shows pending exact-request previews. Approve once, deny, or revoke unused approval. | Review every request before approval |
 
-The available capability groups are **Diagnostics, Cameras, People, Activity, Review samples, Training, Datasets, Models, Engine settings, Tunnel controls, Video review,** and **Project bundles**. Grant only the smallest set needed. People, review samples, camera links and tunnel details can contain sensitive information. Deletion and model/training operations can change or remove data.
+The available capability groups are **Diagnostics, Cameras, People, Activity, Review samples, Training, Datasets, Models, Engine settings, Tunnel controls, Video review, Project bundles,** and **Storage limits & sample archives**. Grant only the smallest set needed. People, review samples, camera links and tunnel details can contain sensitive information. Deletion and model/training operations can change or remove data.
 
 ## Separate read and control tokens
 
@@ -55,3 +55,7 @@ The MCP bridge reports only a fixed tool name, success/error outcome, elapsed du
 - **Remote connection rejected:** use the canonical HTTPS VAOS origin. Clear-text HTTP is allowed only for loopback.
 
 The MCP bridge is local stdio, not a public MCP server. Do not route it through a camera tunnel or expose its token to the internet. For host configuration and the SDK test, see [MCP host setup](MCP_HOST_SETUP.md). For tool/resource definitions, see the [MCP reference](MCP.md).
+
+## Recent feature controls · 1.3.23
+
+Storage is a separate global MCP and token capability, disabled by default for existing tokens/groups. Budget changes require control scope; sample range deletion requires deletion permission; external transfer also requires sensitive reads and sensitive-action permission. Each MCP change still needs exact-request approval. Review/Engine settings access does not imply Storage access. See [complete API/MCP feature coverage](API_MCP_FEATURES.md) for the 30 tools, permission metadata, compact reads and activation requirements.

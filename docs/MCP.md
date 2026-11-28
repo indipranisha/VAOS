@@ -4,7 +4,9 @@ VAOS includes an optional Model Context Protocol (MCP) bridge. MCP hosts that su
 
 New installations expose only the **Diagnostics** group by default. Administrators opt in to other groups in Settings and each token also needs the corresponding group. Existing saved group selections are preserved; this default change does not silently rewrite an installation's saved MCP policy. For a step-by-step explanation of every Settings switch, see [MCP controls in VAOS Settings](MCP_SETTINGS.md).
 
-## Current MCP tools and resources
+See [1.3.23 API/MCP feature coverage](API_MCP_FEATURES.md) for all 30 tools, including 18 recent additions and the dedicated Storage permission group.
+
+## Core MCP tools and resources
 
 | MCP item | Purpose |
 | --- | --- |
@@ -116,7 +118,7 @@ VAOS uses the official [Model Context Protocol Python SDK](https://github.com/mo
 
 The HTTP bridge refuses redirects rather than forwarding the bearer token to a redirected host. File and binary tools reject an encoded payload over the 100 MB request limit before decoding, and their JSON metadata is capped at 64 KiB. JSON request bodies are size-checked before parsing. A VAOS API endpoint that requires a redirect should be addressed through its canonical API origin instead.
 
-## Stable 1.2.x feature contracts
+## Historical 1.2.x feature contracts
 
 - Settings: GET/POST `/api/v1/admin/engine-settings`, field `training_status_refresh_seconds` integer 1–10, default 5.
 - Training: POST `/api/v1/admin/ml/train`, optional `batch_size`: null (automatic), or any integer 1–10. The worker clamps requested batches using available RAM/VRAM and memory pressure at startup, reserving OS headroom. Requested/effective values and adjustment reason are reported in training status. This is a conservative estimate, not an OOM guarantee. This starts a new run; active-run batch mutation and checkpoint resume are not exposed.
@@ -134,3 +136,7 @@ Daksh-AI **1.3.3**: see [Daksh capabilities and API contracts](DAKSH_AI.md). The
 ### Daksh engine/history operations · 1.3.3
 
 The OpenAPI-discovered Training tool group includes `GET /admin/training-adviser/history`, `POST /admin/training-adviser/history/retrain`, and `POST /admin/training-adviser/engine/start` / `stop`. Use the same `/api/v1` base and policy as other adviser operations. These writes are sensitive actions and MCP-bound control tokens require exact-request human approval; read-only tokens cannot invoke them. Stop targets Daksh supervision and its adviser workers, not detector training. Historical candidates never bypass calibrated safety promotion requirements. The Detection page uses the unchanged Samples group operations; moving the UI does not widen token access.
+
+## Current extended contracts · 1.3.23
+
+The bridge now includes named tools for feature discovery, compact sample/review/readiness/training/host reads, storage budgets, exact range previews/deletion/transfer/jobs, release checks and Daksh status/control/history. New storage operations require the Storage group rather than Review/Engine settings. Existing tokens are not automatically elevated. API Explorer publishes capability, sensitive-read/action, deletion and approval requirements from OpenAPI. Browser login/logout and token management remain human-only. See [contracts, migration and examples](API_MCP_FEATURES.md).

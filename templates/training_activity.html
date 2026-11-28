@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VAOS · Training Activity</title><link rel="stylesheet" href="/static/style.css?v=vaos-1.1.0-activity-layout">
+  <title>VAOS · Training Activity</title><link rel="stylesheet" href="/static/style.css?v=vaos-1.1.0-activity-layout&amp;ui-layout=account-observability-1">
   <link rel="icon" type="image/png" href="/static/vaos-logo.png?v=1">
 </head>
 <body class="training-shell">
@@ -11,7 +11,7 @@
     <a class="brand-lockup" href="/" aria-label="VAOS dashboard"><img class="vaos-brand-image" src="/static/vaos-logo.png?v=1" alt="VAOS"></a>
     <p class="sidebar-subtitle">VIDEO ANALYTICS OS</p>
     {% include "_admin_navigation.html" %}
-    <div class="sidebar-bottom"><div class="admin-sidebar-tools"><button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" title="Switch between dark and light mode"><span aria-hidden="true">☼</span><span id="theme-toggle-label">Light mode</span></button></div><div class="sidebar-system"><span class="status-dot"></span><span>Local analytics engine</span><span class="version-chip">v{{ version }}</span></div></div>
+    <div class="sidebar-bottom">{% include "_account_menu.html" %}<div class="admin-sidebar-tools"><button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" title="Switch between dark and light mode"><span aria-hidden="true">☼</span><span id="theme-toggle-label">Light mode</span></button></div><div class="sidebar-system"><span class="status-dot"></span><span>Local analytics engine</span><span class="version-chip">v{{ version }}</span></div></div>
   </header>
 
   <main id="app-main" tabindex="-1" class="page-wrap training-page training-activity-page">
@@ -38,12 +38,12 @@
       <article class="activity-summary-card"><span class="metric-label">VALIDATION</span><strong id="activity-validation">—</strong><small>Precision · recall · mAP50 · mAP50–95</small></article>
     </section>
 
-    <section class="panel activity-log-panel">
-      <div class="section-title-row activity-log-toolbar"><div><p class="eyebrow">LIVE EVENT STREAM</p><h3>Training activity log</h3><p class="helper">Newest entries appear first. Updates automatically every 5 seconds.</p></div><div class="activity-filters"><input id="activity-log-search" type="search" placeholder="Search events…" aria-label="Search training log"><select id="activity-log-level" aria-label="Filter by severity"><option value="all">All levels</option><option value="ERROR">Errors</option><option value="WARNING">Warnings</option><option value="INFO">Info</option></select><span class="subtle-tag" id="activity-log-count">0 entries</span></div></div>
+    <details id="activity-event-stream" class="panel activity-log-panel activity-stream-disclosure"><summary>Live event stream</summary>
+      <div class="section-title-row activity-log-toolbar"><div><h3>Training activity log</h3><p class="helper">Newest entries appear first. Updates automatically every 5 seconds.</p></div><div class="activity-filters"><input id="activity-log-search" type="search" placeholder="Search events…" aria-label="Search training log"><select id="activity-log-level" aria-label="Filter by severity"><option value="all">All levels</option><option value="ERROR">Errors</option><option value="WARNING">Warnings</option><option value="INFO">Info</option></select><span class="subtle-tag" id="activity-log-count">0 entries</span></div></div>
       <div id="activity-log-list" class="activity-log-list"><div class="empty-state">Loading training events…</div></div>
       <nav class="live-pagination activity-pagination" aria-label="Training log pages"><span id="activity-log-page-label">Page 1 of 1</span><div><button class="button button-secondary button-small" id="activity-log-prev" type="button">Previous</button><button class="button button-secondary button-small" id="activity-log-next" type="button">Next</button></div></nav>
       <p id="activity-log-error" class="helper live-error-note" aria-live="polite"></p>
-    </section>
+    </details>
     <footer class="live-page-footer"><a href="/training">← Return to ML Training</a><span>Log entries are stored locally in VAOS data.</span></footer>
       {% include "_creator_attribution.html" %}
   </main>

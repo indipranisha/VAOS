@@ -255,3 +255,45 @@ All routes below use the existing admin authentication / Training token group. S
 | POST | `/admin/training-adviser/history/retrain` | Import trusted configured training history and queue a historical duration candidate; return import report, job and note |
 
 Start/Stop are idempotent. Starting while shutdown is pending returns a bounded client error; retry after status reports stopped. `GET /admin/training-adviser/status` adds an `engine` object. POST operations accept no filesystem paths. History rebuild returns 400 without queuing when fewer than 20 usable epochs/two runs are retained. Queue execution still waits for an enabled engine and idle training/video hardware. Inspect the existing jobs and versions routes for completion, metrics and promotion eligibility. Duration-only candidates remain ineligible for safety-predictor promotion.
+
+### Release checks · 1.3.4
+
+Authenticated `GET /api/admin/releases?refresh=true` (also via `/api/v1`) bypasses the release cache. Omitting refresh retains background caching. Responses may report `ok`, `no_release`, `disabled`, `unavailable` or `rate_limited`. A successful rate-limit fallback adds `source: github_latest_permalink`; latest/release URLs remain validated against this repository. This endpoint does not install or restart software.
+
+### Browser account sessions (1.3.10)
+
+Dashboard browsers use `/login` and a revocable eight-hour session. Human-only routes are
+`POST /api/admin/browser-login` (JSON `username`, `password`),
+`GET /api/admin/account` (username, role and authentication mechanism), and
+`POST /api/admin/browser-logout` (revokes the current browser session).
+They are intentionally excluded from the agent-facing OpenAPI/MCP tool catalogue.
+Cookies are HttpOnly, SameSite=Strict, and Secure over HTTPS; production sign-in requires HTTPS.
+Passwords and raw session cookies are not persisted in the session database. Password changes
+invalidate existing sessions. Cookie-authenticated writes reject cross-origin requests.
+Logout does not stop training or revoke other browser sessions or API/MCP tokens.
+Non-browser HTTP Basic clients and bearer-token API/MCP clients retain their existing contracts.
+Browser clients with an expired session must sign in again; cached Basic credentials do not bypass logout.
+`/detection` is canonical; the authenticated legacy `/training?view=detection` redirects there.
+
+### Reviewed sample readiness (1.3.12)
+
+`GET /api/admin/ml/samples` now returns `sample_readiness` with `formula_version: 2`,
+`scope: confirmed_camera_samples`, `score`, `level`, `reviewed_samples`, `class_count`
+and nullable `class_balance`. `training_maturity` is a deprecated alias of that same object;
+its former model/validation/coverage components have been removed. No MCP tools or token
+permissions change; consumers of the samples response should use `sample_readiness`.
+Single-class collections use volume alone; the balance ratio is null for zero or one class.
+Installed model provenance/metrics remain in `trained_model.metadata` and current training
+metrics remain in `training`. These three sources must not be combined as an accuracy score.
+
+### Application storage settings · 1.3.20
+
+`GET` and `POST /api/v1/admin/storage-settings` expose the sample cap and application-managed data budget. POST requires strict integers `sample_limit` and `budget_bytes`. The sample cap cannot be below the current total; the budget cannot be below existing allocated data or above 75% of currently free data-volume space. A conservative projection of additional crop storage must fit the budget. Changes are audited transactionally. Invalid capacity returns 400; unavailable storage returns 503; budget-exhausted storage-producing operations can return 507. From 1.3.23 MCP assigns these routes to the dedicated Storage group; earlier builds used Settings. Token/control and approval rules remain enforced. See [measurement scope, runtime enforcement and filesystem-quota limits](STORAGE.md).
+
+### Time-range sample storage · 1.3.21
+
+Storage-group endpoints (Review in 1.3.21–1.3.22) under `/api/v1/admin/ml/samples/storage` provide read-only `/preview` (offset-aware `after`/`before`, inclusive/exclusive) and `/volumes`, plus background `DELETE /range` and `POST /transfer`. Both mutations require a fresh `preview_token` and matching `confirm_count`; transfer also requires an allowed `volume_id`. HTTP 202 returns a `job_id`; read `/jobs/{job_id}` until complete/copy_only/failed before assuming an operation succeeded. Transfer verifies images and metadata before local deletion and requires private-image sensitive-read grants. MCP treats transfer as both a deletion and sensitive action, with the usual control scope and exact-request approvals. See [sample storage contracts and archive format](SAMPLE_STORAGE.md).
+
+### Extended feature contracts · 1.3.23
+
+New compact GET endpoints: `/api/v1/admin/capabilities`, `/admin/ml/samples/list`, `/admin/ml/samples/readiness`, `/admin/ml/train-status`, and `/admin/hardware/telemetry` (all latter paths use the same `/api/v1` prefix). Release checks are now documented at `/api/v1/admin/releases`. The dedicated Storage group controls storage limits and all `/admin/ml/samples/storage/*` operations; prior Review/Engine settings token grants are not automatically extended. Full `/admin/status` now needs sensitive reads because it contains camera credentials; use hardware telemetry for metrics without credentials. OpenAPI includes permission/approval metadata consumed by the MCP bridge and API Explorer. See [feature matrix and migration](API_MCP_FEATURES.md).

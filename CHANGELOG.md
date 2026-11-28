@@ -2,6 +2,14 @@
 
 This file records work in the current source tree. It does not imply a tagged release or that the running services have loaded these changes.
 
+## v1.3.24 — stable · 2026-11-29
+
+- Consolidates the 1.3.4–1.3.23 UI, storage, API/MCP, navigation and update-check work.
+- Fixes premature Daksh worker exit and stalled batch callback progress.
+- Reconciles main-branch security protections and restores full platform/browser/container CI.
+- Corrects dark/light theme contrast and keyboard access found during release validation.
+- See [detailed release notes](docs/RELEASE_NOTES_1.3.24.md) and [test evidence and limits](docs/VALIDATION_1.3.24.md).
+
 ## v1.3.3 — stable · 2026-11-26
 
 - Renamed the full-width detector training card to **ML TRAINING**.

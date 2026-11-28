@@ -161,17 +161,35 @@ def retrain(request,directory):
     if size>10*1024**2:raise ValueError('Adviser exceeds 10 MiB model budget.')
     meta['bytes']=size;(output/'manifest.json').write_text(json.dumps(meta,allow_nan=False));write_result(directory,{'version':meta,'promoted':False})
 
+def guardian_alive(pid):
+    """Check the direct parent relationship, independent of wall-clock drift.
+
+    Workers are direct children of Runtime. Reparenting ends this relationship
+    when the service exits; create_time can shift with clock/boot-time updates.
+    """
+    import psutil
+    try:
+        parent = psutil.Process().parent()
+        return parent is not None and parent.pid == int(pid) and parent.is_running()
+    except (psutil.Error, ValueError, TypeError):
+        return False
+
+
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--request',required=True);args=parser.parse_args()
     path=Path(args.request);request=json.loads(path.read_text());directory=path.parent
     if request.get('guardian'):
         import threading
-        from daksh_runtime import process_alive
         def watchdog():
             deadline=time.monotonic()+request.get('timeout_seconds',300)
             while True:
-                if not process_alive(*request['guardian']) or time.monotonic()>deadline:
-                    os._exit(2)  # isolated worker only; never the detector training process
+                reason = ('Parent service stopped' if not guardian_alive(request['guardian'][0]) else
+                          'Worker time budget exceeded' if time.monotonic()>deadline else None)
+                if reason:
+                    try:
+                        write_result(directory, {'error': True, 'reason': reason})
+                    finally:
+                        os._exit(2)  # exit even if storage failed; isolated worker only
                 time.sleep(1)
         threading.Thread(target=watchdog,name='daksh-worker-watchdog',daemon=True).start()
     try:

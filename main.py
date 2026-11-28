@@ -12,6 +12,12 @@ import math
 import os
 import re
 import secrets
+import psutil
+from api_contracts import (SampleListResponse, ReadinessResponse, TrainingStatusResponse, HostTelemetryResponse, CapabilitiesResponse, StorageSnapshot, StorageSavedResponse, SampleRangePreviewResponse, ExternalVolumesResponse, SampleStorageStartedResponse, SampleStorageJobResponse)
+from sample_storage import SampleStorage, SampleStorageError, external_volumes, utc_range as sample_utc_range
+from storage_limits import StoragePolicy, StorageLimitError, StorageMeasurementPending, SAMPLE_LIMIT_SQL
+from sample_readiness import reviewed_sample_readiness
+from browser_sessions import BrowserSessions, SESSION_COOKIE, SIGNED_OUT_COOKIE, TTL_SECONDS
 import shutil
 import sqlite3
 import subprocess
@@ -19,7 +25,7 @@ import sys
 import threading
 import time
 import hashlib
-import xml.etree.ElementTree as ET
+from safe_xml import UnsafeXmlError, parse_untrusted_xml
 import urllib.error
 import urllib.request
 from safe_http import open_without_redirect
@@ -57,6 +63,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBasic, HTTPBasicC
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
+from request_limits import RequestBodyLimitMiddleware
 from pydantic import BaseModel, Field, StrictBool, StrictInt
 
 APP_DIR = Path(__file__).resolve().parent
@@ -106,7 +113,7 @@ MODEL_SHA256 = {
     "sface": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
 }
 
-APP_VERSION = "1.3.3"
+APP_VERSION = "1.3.24"
 PRODUCTION_MODE = os.getenv("VAOS_ENV", "development").strip().casefold() == "production"
 LOCAL_WINDOWS_LAUNCHER = os.name == "nt"
 PUBLIC_CAMERA_URL = os.getenv("VAOS_PUBLIC_CAMERA_URL", "").strip().rstrip("/")
@@ -139,6 +146,7 @@ MAX_ML_SAMPLES = 50_000
 TRAINING_EPOCH_OPTIONS = (10, 15, 20, 25, 30, 35, 40, 45, 50)
 
 app = FastAPI(title="VAOS (Video Analytics - Operating System)", version=APP_VERSION, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(RequestBodyLimitMiddleware)
 
 
 class TrackingInputModel(BaseModel):
@@ -254,6 +262,8 @@ async def versioned_api_alias(request: Request, call_next):
             request.scope["path"] = target
             request.scope["raw_path"] = target.encode("ascii", "ignore")
         response = await call_next(request)
+        if response.status_code==401 and response.headers.get("X-VAOS-Login-Required") and request.method=="GET" and "text/html" in request.headers.get("accept","") and not original_path.startswith("/api/"):
+            response=RedirectResponse("/login",status_code=303)
         response.headers[OBSERVABILITY_CORRELATION_HEADER] = correlation_id
         response_elapsed_ms = max(0.0, (time.perf_counter() - request_started) * 1000.0)
         if response.status_code in {401, 403} and not getattr(request.state, "vaos_auth_audit_handled", False):
@@ -298,6 +308,8 @@ ML_DATA_DIR.mkdir(parents=True, exist_ok=True)
 ML_MODEL_SOURCES_DIR = ML_DATA_DIR / "model_sources"
 ML_MODEL_SOURCES_DIR.mkdir(parents=True, exist_ok=True)
 HF_YOLO_REPO_ID = "Ultralytics/YOLO26"
+UVH26_DATASET_REPO_ID = "iisc-aim/UVH-26"
+UVH26_DATASET_REVISION = "59f82c57821e8a54dc40bc1f42e83909dbad0b70"
 HF_YOLO_FILES = {f"yolo26{size}.pt" for size in "nsmlx"}
 ML_DATASETS_DIR = ML_DATA_DIR / "public_datasets"
 ML_DATASETS_DIR.mkdir(parents=True, exist_ok=True)
@@ -1285,8 +1297,44 @@ def _record_authorization_denial(request: Request, status_code: int, route_templ
                 authorization_denial_audit_last.pop(key, None)
 
 
+_browser_sessions = None
+_browser_sessions_lock = threading.Lock()
+
+
+def browser_sessions():
+    global _browser_sessions
+    with _browser_sessions_lock:
+        path=DATA_DIR / "browser_sessions.sqlite3"
+        if _browser_sessions is None or _browser_sessions.path != path:_browser_sessions=BrowserSessions(path)
+        return _browser_sessions
+
+
+def require_same_origin(request: Request):
+    origin=request.headers.get("origin")
+    if origin:
+        def authority(url):return (url.scheme.lower(),url.hostname,url.port or (443 if url.scheme=="https" else 80))
+        try:
+            actual=urllib.parse.urlsplit(origin);expected=urllib.parse.urlsplit(str(request.url))
+            allowed=not actual.username and not actual.password and authority(actual)==authority(expected)
+        except ValueError:allowed=False
+        if not allowed:raise HTTPException(status_code=403,detail="Cross-origin account requests are not allowed.")
+    elif request.headers.get("sec-fetch-site")=="cross-site":
+        raise HTTPException(status_code=403,detail="Cross-site account requests are not allowed.")
+
+
 def require_basic_admin(request: Request, credentials: HTTPBasicCredentials | None = Depends(security)) -> str:
     global admin_auth_audit_last
+    if not getattr(request.state,"vaos_password_login",False):
+        token=request.cookies.get(SESSION_COOKIE)
+        if token:
+            try:user=browser_sessions().verify(token,ADMIN_PASSWORD)
+            except sqlite3.Error as exc:raise HTTPException(status_code=503,detail="Browser session storage is unavailable.") from exc
+            if not user:raise HTTPException(status_code=401,detail="Your browser session expired. Sign in again.",headers={"X-VAOS-Login-Required":"1"})
+            if request.method not in {"GET","HEAD","OPTIONS"}:require_same_origin(request)
+            request.state.vaos_basic_admin=True;request.state.vaos_user_name=user
+            return user
+        if request.cookies.get(SIGNED_OUT_COOKIE)=="1" or request.headers.get("sec-fetch-mode"):
+            raise HTTPException(status_code=401,detail="Sign in to VAOS.",headers={"X-VAOS-Login-Required":"1"})
     if credentials is None:
         raise HTTPException(
             status_code=401,
@@ -1360,15 +1408,31 @@ def require_basic_admin(request: Request, credentials: HTTPBasicCredentials | No
             request.state.vaos_auth_audit_handled = True
             raise HTTPException(status_code=503, detail="Sign-in is temporarily unavailable because VAOS could not save its security audit. No dashboard action was run; try again shortly.")
     request.state.vaos_basic_admin = True
+    request.state.vaos_user_name = credentials.username
     return credentials.username
 
 
-API_MCP_GROUPS = ("diagnostics", "cameras", "people", "events", "review", "training", "datasets", "models", "settings", "tunnels", "video", "projects")
+API_MCP_GROUPS = ("diagnostics", "cameras", "people", "events", "review", "training", "datasets", "models", "settings", "tunnels", "video", "projects", "storage")
 MCP_BRIDGE_TOOL_NAMES = frozenset({
     "vaos_api_request", "vaos_get_statistics", "vaos_query_metric", "vaos_list_runtime_sessions",
     "vaos_search_logs", "vaos_get_system_health", "vaos_list_report_types", "vaos_generate_report",
     "vaos_get_report_status", "vaos_check_approval", "vaos_upload_file", "vaos_send_binary",
     "vaos_openapi_reference", "vaos_agent_policy",
+    "vaos_get_host_telemetry", "vaos_get_daksh_status", "vaos_control_daksh_engine", "vaos_list_daksh_jobs",
+    "vaos_get_sample_image", "vaos_review_sample",
+    'vaos_get_capabilities',
+    'vaos_list_samples',
+    'vaos_get_sample_readiness',
+    'vaos_get_training_status',
+    'vaos_check_updates',
+    'vaos_get_storage_settings',
+    'vaos_set_storage_limits',
+    'vaos_preview_sample_storage',
+    'vaos_list_sample_storage_volumes',
+    'vaos_delete_sample_range',
+    'vaos_transfer_sample_range',
+    'vaos_get_sample_storage_job',
+
 })
 MCP_INVOCATION_TELEMETRY_PATHS = frozenset({
     "/api/admin/observability/mcp/invocations",
@@ -1418,6 +1482,11 @@ def get_api_settings() -> dict[str, Any]:
 
 def _api_request_group(path: str) -> str:
     normalized = path.split("?", 1)[0]
+    if "/storage-settings" in normalized or "/ml/samples/storage/" in normalized:
+        return "storage"
+    if "/hardware/" in normalized or normalized.endswith(("/capabilities","/releases")):
+        return "diagnostics"
+
     if "/training-adviser" in normalized:
         return "training"
     if "/mcp-approvals/" in normalized:
@@ -1464,7 +1533,7 @@ def _api_read_is_sensitive(path: str) -> bool:
         normalized = "/api" + normalized[len("/api/v1"):]
     exact_paths = {
         "/api/admin/cameras", "/api/admin/tunnel", "/api/admin/admin-tunnel",
-        "/api/admin/participants", "/api/admin/events", "/api/admin/tracking/rules", "/api/admin/tracking/events",
+        "/api/admin/participants", "/api/admin/events", "/api/admin/status", "/api/admin/tracking/rules", "/api/admin/tracking/events",
     }
     if normalized in exact_paths or normalized.startswith(("/api/admin/participants/", "/api/admin/tracking/rules/", "/api/admin/tracking/events/")):
         return True
@@ -1516,7 +1585,7 @@ def _api_mcp_sensitive_action(method: str, path: str) -> bool:
         "/observability/reports",
         "/observability/integrations",
         "/ml/train", "/ml/enrichment", "/ml/datasets/prepare", "/ml/datasets/import",
-        "/ml/model-sources", "/ml/capture", "/model-selection", "/huggingface-models",
+        "/ml/samples/storage/transfer", "/ml/model-sources", "/ml/capture", "/model-selection", "/huggingface-models",
         "/video-review/sessions", "/participants", "/enrollment-links", "/enroll/", "/camera/",
     ))
 
@@ -1603,7 +1672,7 @@ async def _mcp_request_fingerprint(request: Request) -> tuple[str, dict[str, Any
         "content_type": media_type or "none",
         "request_bytes": body_bytes,
         "parameters": parameter_summary[:32],
-        "risk": "deletion" if method == "DELETE" or path.endswith("/revoke") else ("sensitive action" if _api_mcp_sensitive_action(method, path) else "standard change"),
+        "risk": "deletion" if method == "DELETE" or path.endswith(("/revoke","/samples/storage/transfer")) else ("sensitive action" if _api_mcp_sensitive_action(method, path) else "standard change"),
     }
     return fingerprint, preview
 
@@ -1767,6 +1836,8 @@ async def require_admin(
     if request.method.upper() in {"GET", "HEAD"} and _api_read_is_sensitive(request_path):
         if not settings["api_allow_sensitive_reads"] or not token_sensitive_read:
             raise HTTPException(status_code=403, detail="Sensitive profile, camera, event, or sample-image data requires both the Settings opt-in and a token explicitly granted sensitive-read access.")
+    if request_path.endswith("/samples/storage/transfer") and (not settings["api_allow_sensitive_reads"] or not token_sensitive_read):
+        raise HTTPException(status_code=403,detail="Sample transfer requires sensitive-read access for private images.")
     is_write = request.method.upper() not in {"GET", "HEAD", "OPTIONS"}
     if token_mcp_agent:
         if not settings["mcp_enabled"]:
@@ -1774,10 +1845,10 @@ async def require_admin(
         if is_write and not is_mcp_invocation_telemetry:
             if settings["mcp_read_only"]:
                 raise HTTPException(status_code=403, detail="MCP is in read-only mode. Turn off read-only mode in VAOS Settings before requesting a change.")
-            if request.method.upper() == "DELETE" or request_path.endswith("/revoke"):
+            if request.method.upper() == "DELETE" or request_path.endswith(("/revoke","/samples/storage/transfer")):
                 if not settings["mcp_allow_deletes"]:
                     raise HTTPException(status_code=403, detail="MCP deletion actions are disabled in VAOS Settings.")
-            elif _api_mcp_sensitive_action(request.method, request_path) and not settings["mcp_allow_sensitive"]:
+            if _api_mcp_sensitive_action(request.method, request_path) and not settings["mcp_allow_sensitive"]:
                 raise HTTPException(status_code=403, detail="This sensitive MCP action is disabled in VAOS Settings.")
         required_group = _api_request_group(request_path)
         if request_path not in {"/api/openapi.json", "/api/admin/integrations/mcp-policy"} and not is_mcp_invocation_telemetry and required_group not in settings["mcp_allowed_groups"]:
@@ -2201,6 +2272,7 @@ def ensure_model_files() -> None:
                     total += len(chunk)
                     if total > 250 * 1024 * 1024:
                         raise RuntimeError(f"Model download unexpectedly large: {model_name}")
+                    require_storage_capacity(len(chunk))
                     output.write(chunk)
                     digest.update(chunk)
             if total < MODEL_MIN_BYTES[model_name]:
@@ -2423,6 +2495,175 @@ def find_best_match(embedding: np.ndarray, threshold: float | None = None) -> tu
     return None
 
 
+_storage_policy = None
+_sample_storage_warning = None
+_storage_capture_state = threading.local()
+_storage_policy_lock = threading.Lock()
+
+
+def storage_policy():
+    global _storage_policy
+    with _storage_policy_lock:
+        if _storage_policy is None or _storage_policy.db_path != Path(DB_PATH):
+            _storage_policy = StoragePolicy(DB_PATH, DATA_DIR, [default_datasets_dir(), *MODEL_PATHS.values(), *(MODEL_DIR / name for name in HF_YOLO_FILES)])
+        return _storage_policy
+
+
+def require_storage_capacity(size=1024*1024):
+    try:
+        storage_policy().reserve(size)
+    except (StorageLimitError, OSError, sqlite3.Error) as exc:
+        raise HTTPException(status_code=507, detail=str(exc)) from exc
+
+
+def can_store_sample(encoded_size):
+    global _sample_storage_warning
+    _storage_capture_state.pending = False
+    try:
+        storage_policy().reserve_sample(encoded_size*2+8192)
+        _sample_storage_warning = None
+        return True
+    except StorageMeasurementPending as exc:
+        _storage_capture_state.pending = True
+        _sample_storage_warning = str(exc)
+        return False
+    except StorageLimitError as exc:
+        _sample_storage_warning = str(exc)
+        return False
+    except (OSError, sqlite3.Error):
+        _sample_storage_warning = "Sample saving paused: storage budget or disk headroom exhausted. Check Settings → Storage."
+        return False
+
+
+@app.get("/api/admin/storage-settings",response_model=StorageSnapshot)
+def storage_settings(_: str = Depends(require_admin)):
+    try:
+        return storage_policy().snapshot()
+    except (StorageLimitError, OSError, sqlite3.Error) as exc:
+        raise HTTPException(status_code=503, detail="Storage measurements unavailable; retry before changing limits.") from exc
+
+
+class StorageSettingsInput(BaseModel):
+    sample_limit: int = Field(ge=1, le=2_147_483_647, strict=True)
+    budget_bytes: int = Field(gt=0, strict=True)
+    model_config = {"extra": "forbid"}
+
+
+@app.post("/api/admin/storage-settings",response_model=StorageSavedResponse)
+def save_storage_settings(payload: StorageSettingsInput, _: str = Depends(require_admin)):
+    payload = payload.model_dump()
+    try:
+        snapshot = storage_policy().save(payload["sample_limit"], payload["budget_bytes"], audit=lambda db: _record_observability_security_event_in_transaction(
+            db, "storage.limits_updated", "saved", component="settings", details=payload))
+        return {"settings": snapshot, "message": "Storage limits saved. New capture uses these limits immediately; existing samples are preserved."}
+    except StorageLimitError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (OSError, sqlite3.Error) as exc:
+        raise HTTPException(status_code=503, detail="Storage settings could not be confirmed. Refresh usage before retrying.") from exc
+
+
+_sample_storage_manager = None
+_sample_storage_manager_lock = threading.Lock()
+_sample_storage_jobs = {}
+
+
+def sample_storage_manager():
+    global _sample_storage_manager
+    with _sample_storage_manager_lock:
+        if _sample_storage_manager is None or _sample_storage_manager.db_path != Path(DB_PATH):
+            def audit(db,event,details):
+                _record_observability_security_event_in_transaction(db,event,"completed",component="sample_storage",details=details)
+            _sample_storage_manager = SampleStorage(DB_PATH,DATA_DIR,audit=audit)
+        return _sample_storage_manager
+
+
+@app.get("/api/admin/ml/samples/storage/preview",response_model=SampleRangePreviewResponse)
+def sample_storage_preview(after: str, before: str, _: str=Depends(require_admin)):
+    try:
+        result=sample_storage_manager().preview(after,before)
+        with _sample_storage_manager_lock:
+            operation_active=any(job['status'] in {'queued','running'} for job in _sample_storage_jobs.values())
+        return {**result,"training_active":ml_training_lock.locked() and not operation_active,"operation_active":operation_active}
+    except SampleStorageError as exc:
+        raise HTTPException(status_code=400,detail=str(exc)) from exc
+    except (OSError,sqlite3.Error) as exc:
+        raise HTTPException(status_code=503,detail="Could not measure samples. No records were changed.") from exc
+
+
+@app.get("/api/admin/ml/samples/storage/volumes",response_model=ExternalVolumesResponse)
+def sample_storage_volumes(_: str=Depends(require_admin)):
+    try:return {"volumes":external_volumes(DATA_DIR)}
+    except (OSError,psutil.Error) as exc:
+        raise HTTPException(status_code=503,detail="Could not inspect attached storage. Refresh and retry.") from exc
+
+
+class SampleRangeAction(BaseModel):
+    after: str = Field(max_length=64)
+    before: str = Field(max_length=64)
+    preview_token: str = Field(max_length=4096)
+    confirm_count: int = Field(gt=0,strict=True)
+    model_config = {"extra":"forbid"}
+
+
+class SampleRangeTransfer(SampleRangeAction):
+    volume_id: str = Field(min_length=24,max_length=24)
+
+
+def _start_sample_storage_action(payload, action, actor):
+    manager=sample_storage_manager()
+    try:manager.authorize(payload.after,payload.before,payload.preview_token,payload.confirm_count)
+    except SampleStorageError as exc:raise HTTPException(status_code=409,detail=str(exc)) from exc
+    if not ml_training_lock.acquire(blocking=False):
+        raise HTTPException(status_code=409,detail="Sample deletion and transfer are blocked while training is active. Preview is still available; wait for completion or an explicit safe stop.")
+    job_id=secrets.token_hex(16)
+    with _sample_storage_manager_lock:
+        completed=[key for key,value in _sample_storage_jobs.items() if value['status'] not in {'queued','running'}]
+        for key in completed[:-49]:_sample_storage_jobs.pop(key,None)
+        job={"id":job_id,"status":"queued","action":action,"sample_count":payload.confirm_count,"owner":actor,"created_at":utc_now()}
+        _sample_storage_jobs[job_id]=job
+    def work():
+        try:
+            job['status']='running'
+            args=(payload.after,payload.before,payload.preview_token,payload.confirm_count)
+            def progress(phase,current,total):
+                with _sample_storage_manager_lock:job.update(phase=phase,processed_samples=current,total_samples=total)
+            result=manager.transfer(*args,payload.volume_id,progress=progress) if action=='transfer' else manager.delete(*args)
+            job.update(result)
+            if _storage_policy is not None:
+                with _storage_policy.lock:_storage_policy._cached=None
+        except SampleStorageError as exc:job.update(status='failed',message=str(exc),removed_samples=0)
+        except Exception:
+            logger.exception('Sample storage operation failed')
+            job.update(status='failed',message='Storage operation could not complete. Inspect the local log and refresh the range before retrying; local deletion is transactional.',removed_samples=0)
+        finally:
+            job['finished_at']=utc_now();ml_training_lock.release()
+    try:_start_context_preserving_thread(work,name='vaos-sample-storage')
+    except Exception:
+        ml_training_lock.release();job.update(status='failed',message='Could not start storage operation.')
+        raise HTTPException(status_code=503,detail="Could not start storage operation. No samples were removed.")
+    return {"job_id":job_id,"status":"queued","message":"Operation started. Check job status before retrying."}
+
+
+@app.delete("/api/admin/ml/samples/storage/range",status_code=202,response_model=SampleStorageStartedResponse)
+def delete_sample_range(payload: SampleRangeAction, actor: str=Depends(require_admin)):
+    return _start_sample_storage_action(payload,'delete',actor)
+
+
+@app.post("/api/admin/ml/samples/storage/transfer",status_code=202,response_model=SampleStorageStartedResponse)
+def transfer_sample_range(payload: SampleRangeTransfer, request: Request, actor: str=Depends(require_admin)):
+    if getattr(request.state,"vaos_api_token_hash",None) and (not get_api_settings()["api_allow_sensitive_reads"] or not getattr(request.state,"vaos_api_sensitive_read",False)):
+        raise HTTPException(status_code=403,detail="Transferring sample images requires global sensitive-read permission and a token granted sensitive reads.")
+    return _start_sample_storage_action(payload,'transfer',actor)
+
+
+@app.get("/api/admin/ml/samples/storage/jobs/{job_id}",response_model=SampleStorageJobResponse)
+def sample_storage_job(job_id: str, actor: str=Depends(require_admin)):
+    with _sample_storage_manager_lock:job=dict(_sample_storage_jobs.get(job_id,{}))
+    if not job or job['owner']!=actor:raise HTTPException(status_code=404,detail="Storage job not found for this session. Refresh the sample range before retrying an operation.")
+    job.pop('owner',None)
+    return job
+
+
 def process_frame(token: str, content: bytes) -> dict[str, Any]:
     image = decode_image(content)
     engine_settings = get_engine_settings()
@@ -2447,7 +2688,7 @@ def process_frame(token: str, content: bytes) -> dict[str, Any]:
             sample_count = int(db.execute("SELECT COUNT(*) FROM ml_samples").fetchone()[0])
         if capture_enabled and capture_enabled["value"] == "1":
             for obj in objects:
-                if sample_count >= MAX_ML_SAMPLES:
+                if sample_count >= storage_policy().sample_limit():
                     break
                 capture_key = (token, obj["label"])
                 if time.monotonic() - last_ml_capture.get(capture_key, 0.0) < 3:
@@ -2461,10 +2702,10 @@ def process_frame(token: str, content: bytes) -> dict[str, Any]:
                 if crop.size == 0:
                     continue
                 ok, encoded_crop = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 88])
-                if ok:
+                if ok and can_store_sample(len(encoded_crop)):
                     with db_connection() as db:
                         normalized_box = f"{(x1-left)/max(1,right-left):.6f},{(y1-top)/max(1,bottom-top):.6f},{box_width/max(1,right-left):.6f},{box_height/max(1,bottom-top):.6f}"
-                        inserted = db.execute("INSERT INTO ml_samples(created_at,camera_token,suggested_label,image,bbox,confidence) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM ml_samples) < ?", (utc_now(), token, obj["label"], encoded_crop.tobytes(), normalized_box, float(obj["score"]), MAX_ML_SAMPLES)).rowcount
+                        inserted = db.execute(f"INSERT INTO ml_samples(created_at,camera_token,suggested_label,image,bbox,confidence) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM ml_samples) < {SAMPLE_LIMIT_SQL}", (utc_now(), token, obj["label"], encoded_crop.tobytes(), normalized_box, float(obj["score"])) ).rowcount
                     if inserted:
                         sample_count += 1
                         last_ml_capture[capture_key] = time.monotonic()
@@ -2617,8 +2858,10 @@ def process_video_review_frame(token: str, content: bytes, source_time_seconds: 
             objects = detector.infer(image, confidence=engine_settings["object_confidence"], image_size=engine_settings["object_image_size"])
 
     with db_connection() as db:
-        remaining = max(0, MAX_ML_SAMPLES - int(db.execute("SELECT COUNT(*) FROM ml_samples").fetchone()[0])) if save_samples else 0
+        remaining = max(0, storage_policy().sample_limit() - int(db.execute("SELECT COUNT(*) FROM ml_samples").fetchone()[0])) if save_samples else 0
     saved = 0
+    storage_blocked = False
+    storage_pending = False
     for obj in objects:
         if not save_samples or remaining <= 0:
             break
@@ -2635,12 +2878,16 @@ def process_video_review_frame(token: str, content: bytes, source_time_seconds: 
         ok, encoded = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 88])
         if not ok:
             continue
+        if not can_store_sample(len(encoded)):
+            storage_pending = getattr(_storage_capture_state, "pending", False)
+            storage_blocked = not storage_pending
+            break
         normalized_box = f"{(x1-left)/max(1,right-left):.6f},{(y1-top)/max(1,bottom-top):.6f},{box_width/max(1,right-left):.6f},{box_height/max(1,bottom-top):.6f}"
         with db_connection() as db:
             inserted = db.execute(
                 "INSERT INTO ml_samples(created_at,camera_token,suggested_label,image,bbox,confidence,source_time_seconds) "
-                "SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM ml_samples) < ?",
-                (utc_now(), token, obj["label"], encoded.tobytes(), normalized_box, float(obj["score"]), max(0.0, source_time_seconds), MAX_ML_SAMPLES),
+                f"SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM ml_samples) < {SAMPLE_LIMIT_SQL}",
+                (utc_now(), token, obj["label"], encoded.tobytes(), normalized_box, float(obj["score"]), max(0.0, source_time_seconds)),
             ).rowcount
         if inserted:
             saved += 1
@@ -2652,6 +2899,8 @@ def process_video_review_frame(token: str, content: bytes, source_time_seconds: 
         "samples_saved": saved,
         "sample_limit_reached": save_samples and remaining <= 0,
         "samples_enabled": save_samples,
+        "sample_storage_blocked": storage_blocked,
+        "sample_storage_pending": storage_pending,
     }
 
 
@@ -2670,6 +2919,11 @@ def api_openapi_schema(_: str = Depends(require_admin)) -> dict[str, Any]:
             if not isinstance(operation, dict) or method not in {"get", "post", "put", "patch", "delete", "head", "options"}:
                 continue
             if path.startswith("/api/admin/"):
+                operation["x-vaos-capability-group"] = _api_request_group(path)
+                operation["x-vaos-sensitive-read"] = method in {"get","head"} and _api_read_is_sensitive(path) or path.endswith("/samples/storage/transfer")
+                operation["x-vaos-sensitive-action"] = _api_mcp_sensitive_action(method,path)
+                operation["x-vaos-deletion-action"] = method == "delete" or path.endswith(("/revoke","/samples/storage/transfer"))
+                operation["x-vaos-human-approval"] = method not in {"get","head","options"} and path not in MCP_INVOCATION_TELEMETRY_PATHS
                 if "/integrations" in path or "/api-tokens" in path:
                     operation["security"] = [{"HTTPBasic": []}]
                 else:
@@ -2704,6 +2958,7 @@ def read_api_integrations(request: Request, _: str = Depends(require_basic_admin
         accesses = db.execute("SELECT timestamp,token_prefix,method,path FROM api_access_log ORDER BY id DESC LIMIT 20").fetchall()
     return {
         "settings": settings,
+        "capability_groups": list(API_MCP_GROUPS),
         "tokens": [{"prefix": row["token_prefix"], "label": row["label"], "scopes": json.loads(row["scopes"]), "created_at": row["created_at"], "expires_at": row["expires_at"], "last_used_at": row["last_used_at"], "revoked_at": row["revoked_at"]} for row in tokens],
         "recent_access": [dict(row) for row in accesses],
         "api_docs": "/api/docs",
@@ -2957,8 +3212,57 @@ def detection_page(request: Request, _: str = Depends(require_admin)):
     return templates.TemplateResponse(request, "training.html", {"version": APP_VERSION, "detection_only": True, "project": PROJECT_METADATA})
 
 
+class BrowserLoginInput(BaseModel):
+    username: str = Field(min_length=1,max_length=80)
+    password: str = Field(min_length=1,max_length=1024)
+
+
+@app.get("/login", response_class=HTMLResponse, include_in_schema=False)
+def browser_login_page(request: Request):
+    response=templates.TemplateResponse(request,"login.html",{"version":APP_VERSION})
+    response.headers["Cache-Control"]="no-store"
+    return response
+
+
+@app.post("/api/admin/browser-login", include_in_schema=False)
+def browser_login(request: Request,payload: BrowserLoginInput):
+    require_same_origin(request)
+    if PRODUCTION_MODE and request.url.scheme!="https":raise HTTPException(status_code=400,detail="Browser sign-in requires HTTPS in production.")
+    request.state.vaos_password_login=True
+    user=require_basic_admin(request,HTTPBasicCredentials(username=payload.username,password=payload.password))
+    store=browser_sessions();old=request.cookies.get(SESSION_COOKIE)
+    if old:store.revoke(old)
+    token=store.create(user,ADMIN_PASSWORD)
+    response=JSONResponse({"authenticated":True,"username":user,"role":"Administrator"})
+    response.set_cookie(SESSION_COOKIE,token,max_age=TTL_SECONDS,httponly=True,samesite="strict",secure=request.url.scheme=="https",path="/")
+    response.delete_cookie(SIGNED_OUT_COOKIE,path="/")
+    response.headers["Cache-Control"]="no-store"
+    return response
+
+
+@app.post("/api/admin/browser-logout", include_in_schema=False)
+def browser_logout(request: Request):
+    require_same_origin(request)
+    token=request.cookies.get(SESSION_COOKIE)
+    if token:browser_sessions().revoke(token)
+    response=JSONResponse({"authenticated":False,"login_url":"/login"})
+    response.delete_cookie(SESSION_COOKIE,path="/")
+    response.set_cookie(SIGNED_OUT_COOKIE,"1",max_age=TTL_SECONDS,httponly=True,samesite="strict",secure=request.url.scheme=="https",path="/")
+    response.headers["Cache-Control"]="no-store"
+    _record_observability_security_event("auth.browser_logout","signed_out",component="auth",details={"mechanism":"browser_session"})
+    return response
+
+
+@app.get("/api/admin/account", include_in_schema=False)
+def browser_account(request: Request,user: str=Depends(require_basic_admin)):
+    response=JSONResponse({"username":user,"role":"Administrator","authentication":"browser_session" if request.cookies.get(SESSION_COOKIE) else "http_basic"})
+    response.headers["Cache-Control"]="no-store"
+    return response
+
+
 @app.get("/training", response_class=HTMLResponse)
 def ml_training_page(request: Request, _: str = Depends(require_admin)):
+    if request.query_params.get("view")=="detection":return RedirectResponse("/detection",status_code=303)
     return templates.TemplateResponse(request, "training.html", {"version": APP_VERSION, "admin_password": "" if PRODUCTION_MODE else ADMIN_PASSWORD, "project": PROJECT_METADATA})
 
 
@@ -2982,9 +3286,38 @@ def project_bundles_page(request: Request, _: str = Depends(require_admin)):
     return templates.TemplateResponse(request, "projects.html", {"version": APP_VERSION, "project": PROJECT_METADATA})
 
 
-@app.get("/api/admin/releases", include_in_schema=False)
-def release_status(_: str = Depends(require_admin)):
-    return check_release(load_project_metadata()["version"])
+@app.get("/api/admin/capabilities",response_model=CapabilitiesResponse)
+def api_capabilities(request: Request, response: Response, _: str=Depends(require_admin)):
+    response.headers["Cache-Control"]="no-store"
+    settings=get_api_settings()
+    bearer=bool(getattr(request.state,"vaos_api_token_hash",None))
+    agent=bool(getattr(request.state,"vaos_api_mcp_agent",False))
+    groups=set(getattr(request.state,"vaos_api_groups",API_MCP_GROUPS)) if bearer else set(API_MCP_GROUPS)
+    if agent:groups &= set(settings["mcp_allowed_groups"])
+    scope=getattr(request.state,"vaos_api_scope","admin")
+    private=not bearer or settings['api_allow_sensitive_reads'] and getattr(request.state,'vaos_api_sensitive_read',False)
+    prefixes=(('storage_limits','/api/admin/storage-settings'),('sample_archive','/api/admin/ml/samples/storage/'),('sample_readiness','/api/admin/ml/samples/readiness'),('sample_review','/api/admin/ml/samples'),('sample_collection','/api/admin/ml/capture'),('daksh_ai','/api/admin/training-adviser/'),('datasets','/api/admin/ml/datasets'),('training_status','/api/admin/ml/train-status'),('training','/api/admin/ml/train'),('model_enrichment','/api/admin/ml/enrichment'),('updates','/api/admin/releases'),('hardware','/api/admin/hardware'),('host_status','/api/admin/status'),('observability','/api/admin/observability'),('models','/api/admin/ml/model-sources'),('models','/api/admin/ml/huggingface-models'),('models','/api/admin/model-selection'),('tracking','/api/admin/tracking'),('engine_settings','/api/admin/engine-settings'),('projects','/api/admin/projects'),('video_review','/api/admin/video-review/'))
+    features={}
+    for route in app.routes:
+        path=getattr(route,'path','')
+        if not getattr(route,'include_in_schema',False):continue
+        feature=next((name for name,prefix in prefixes if path.startswith(prefix)),None)
+        if not feature:continue
+        for method in sorted(getattr(route,'methods',set()) & {'GET','POST','PUT','PATCH','DELETE'}):
+            group=_api_request_group(path);write=method not in {'GET','HEAD','OPTIONS'}
+            deletion=method=='DELETE' or path.endswith(('/revoke','/samples/storage/transfer'))
+            sensitive=_api_mcp_sensitive_action(method,path)
+            sensitive_read=method=='GET' and _api_read_is_sensitive(path) or path.endswith('/samples/storage/transfer')
+            allowed=group in groups and (not write or scope in {'admin','control'}) and (not sensitive_read or private)
+            if agent:
+                allowed=allowed and settings['api_enabled'] and settings['mcp_enabled'] and (not write or not settings['mcp_read_only']) and (not deletion or settings['mcp_allow_deletes']) and (not sensitive or settings['mcp_allow_sensitive'])
+            features.setdefault(feature,[]).append({'method':method,'path':'/api/v1'+path[len('/api'):],'group':group,'policy_allows':bool(allowed),'requires_human_approval':bool(agent and write),'sensitive_read':bool(sensitive_read),'sensitive_action':sensitive,'deletion':deletion})
+    return {'running_version':APP_VERSION,'features':features,'effective_groups':sorted(groups),'identity_kind':'mcp_agent' if agent else 'api_token' if bearer else 'browser_admin','read_only':scope=='read' or agent and settings['mcp_read_only'],'note':'Policy allowance is not an execution guarantee. Runtime data, resource checks, preview integrity and approvals are checked for each request. Browser login/logout, token management and UI layout remain human controls.'}
+
+
+@app.get("/api/admin/releases")
+def release_status(refresh: bool = False, _: str = Depends(require_admin)):
+    return check_release(load_project_metadata()["version"], force=refresh)
 
 
 @app.get("/about", response_class=HTMLResponse)
@@ -3008,6 +3341,18 @@ def contribution_document() -> Response:
         return Response(content=contribution_path.read_text(encoding="utf-8"), media_type="text/markdown; charset=utf-8")
     except OSError as exc:
         raise HTTPException(status_code=404, detail="The contribution guide is not installed in this build.") from exc
+
+
+@app.get("/docs/{guide_name}", include_in_schema=False)
+def application_guide(guide_name: str, _: str = Depends(require_basic_admin)) -> Response:
+    # Explicit names only: never turn this documentation route into a file browser.
+    if guide_name not in {"DAKSH_AI.md", "PROJECT_BUNDLES.md", "STORAGE.md", "SAMPLE_STORAGE.md", "API_MCP_FEATURES.md"}:
+        raise HTTPException(status_code=404, detail="Guide not found.")
+    try:
+        content = (APP_DIR / "docs" / guide_name).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise HTTPException(status_code=404, detail="Guide is not installed in this build.") from exc
+    return Response(content, media_type="text/markdown; charset=utf-8", headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/live-system")
@@ -3139,6 +3484,11 @@ def diagnostics(_: str = Depends(require_admin)):
         except (OSError, json.JSONDecodeError, AttributeError):
             service_status["admin"] = "starting"
     return {**runtime, "services": service_status, "cameras": cameras, "objects": [dict(r) for r in object_rows], "matches_today": matches_today, "objects_last_hour": objects_last_hour, "system_metrics": get_system_metrics()}
+
+
+@app.get("/api/admin/hardware/telemetry",response_model=HostTelemetryResponse)
+def compact_host_telemetry(_: str=Depends(require_admin)):
+    return {"system_metrics":get_system_metrics(),"updated_at":utc_now(),"scope":"host_and_vaos_process","limitations":"Unavailable sensors remain null/absent. Apple GPU memory shares system RAM; do not add it to system memory."}
 
 
 @app.get("/api/admin/hardware")
@@ -3622,6 +3972,7 @@ def observability_report_list(request: Request, limit: int = 50, actor: str = De
 
 @app.post("/api/admin/observability/reports/jobs", status_code=202)
 def observability_report_create(payload: dict[str, Any], request: Request, actor: str = Depends(require_admin)) -> dict[str, Any]:
+    require_storage_capacity()
     _require_observability_sensitive_read(request)
     allowed = {"report_type", "format", "filters"}
     if set(payload) - allowed:
@@ -4494,6 +4845,7 @@ async def create_public_participant(token: str, name: str, consent: str, photos:
         if total_size > MAX_ENROLLMENT_TOTAL_BYTES:
             raise HTTPException(status_code=400, detail="The selected photos are too large together; the total limit is 30 MB")
         contents.append(content)
+    require_storage_capacity(total_size*2+1024*1024)
     try:
         embeddings = [await run_in_threadpool(extract_enrollment_embedding, content) for content in contents]
         encoded_photos = [await run_in_threadpool(encode_profile_photo, content) for content in contents]
@@ -5195,6 +5547,7 @@ def prepare_uvh26_dataset() -> None:
     try:
         ml_dataset_import_state.update({"status": "downloading", "dataset": "uvh26", "phase": "connecting", "progress": 0, "downloaded_bytes": 0, "expected_bytes": 90_000_000_000, "speed_bytes_per_second": 0, "message": "Resuming the official UVH-26 download to the configured dataset folder. COCO 2017 + reviewed + Kaggle Auto training can run alongside this download."})
         if any(not annotation.is_file() for annotation, _ in split_specs.values()):
+            require_storage_capacity(180_000_000_000)
             import truststore
             truststore.inject_into_ssl()
             from huggingface_hub import snapshot_download
@@ -5212,7 +5565,7 @@ def prepare_uvh26_dataset() -> None:
 
             def download_uvh() -> None:
                 try:
-                    snapshot_download(repo_id="iisc-aim/UVH-26", repo_type="dataset", local_dir=str(local_dir), allow_patterns=allowed_patterns, max_workers=4)
+                    snapshot_download(repo_id=UVH26_DATASET_REPO_ID, repo_type="dataset", revision=UVH26_DATASET_REVISION, local_dir=str(local_dir), allow_patterns=allowed_patterns, max_workers=4)
                 except BaseException as exc:
                     download_error.append(exc)
                 finally:
@@ -5441,7 +5794,7 @@ def prepare_kaggle_auto_dataset() -> None:
         rows: list[tuple[Path, str, list[tuple[float, float, float, float]]]] = []
         for index, xml_path in enumerate(xml_files, start=1):
             try:
-                annotation = ET.parse(xml_path).getroot()
+                annotation = parse_untrusted_xml(xml_path)
                 filename = Path((annotation.findtext("filename") or "").strip()).name
                 image_path = images_by_name.get(filename.casefold())
                 if not filename or image_path is None:
@@ -5452,7 +5805,7 @@ def prepare_kaggle_auto_dataset() -> None:
                 width, height = int(size.findtext("width")), int(size.findtext("height"))
             except RuntimeError:
                 raise
-            except (ET.ParseError, AttributeError, TypeError, ValueError) as exc:
+            except (UnsafeXmlError, AttributeError, TypeError, ValueError) as exc:
                 raise RuntimeError(f"Kaggle Auto annotation {xml_path.name} is malformed: {exc}") from exc
             if width <= 0 or height <= 0:
                 raise RuntimeError(f"Kaggle Auto annotation {xml_path.name} has invalid image dimensions.")
@@ -5658,6 +6011,7 @@ def import_coco2017_dataset() -> None:
                 ml_dataset_import_state.update({"status": "downloading", "phase": phase, "progress": percent, "downloaded_bytes": downloaded, "expected_bytes": expected_bytes, "speed_bytes_per_second": speed, "active_archive": active_archive, "message": message})
 
         if not layout_ready:
+            require_storage_capacity(45_000_000_000)
             ml_dataset_import_state["status"] = "downloading"
             monitor_thread = _start_context_preserving_thread(monitor_download, name="vaos-coco-progress")
         from ultralytics.data.utils import check_det_dataset
@@ -5683,6 +6037,76 @@ def import_coco2017_dataset() -> None:
         ml_dataset_import_state = {"status": "error", "dataset": dataset_id, "message": str(exc)[:500]}
     finally:
         ml_dataset_import_lock.release()
+
+
+def training_status_snapshot():
+    training_state = dict(ml_training_state)
+    launcher_progress = read_launcher_training_progress() if training_state.get("status") == "running" else None
+    if launcher_progress:
+        current_batch = int(training_state.get("batch") or 0)
+        current_total = int(training_state.get("batches") or 0)
+        if launcher_progress["batch"] >= current_batch and launcher_progress["batches"] >= current_total:
+            training_state.update(launcher_progress)
+            training_state["progress_source"] = "launcher_output"
+    stats = dict(training_state.get("stats") or {})
+    host = get_system_metrics()
+    for source, target in {"cpu_percent": "cpu_percent", "memory_used_gb": "system_memory_gb", "memory_total_gb": "system_memory_total_gb", "memory_percent": "system_memory_percent", "gpu_utilization_percent": "gpu_utilization_percent", "gpu_memory_used_mb": "gpu_memory_used_mb", "gpu_memory_total_mb": "gpu_memory_total_mb"}.items():
+        if host.get(source) is not None:
+            stats[target] = host[source]
+    # New Ultralytics versions expose named loss dictionaries; completed-epoch
+    # CSV metrics remain a fallback for an already-running older callback.
+    if not any(stats.get(key) is not None for key in ("box_loss", "class_loss")):
+        try:
+            import csv
+            run_id = training_state.get("run_id", "")
+            if run_id and Path(run_id).name == run_id:
+                with (ML_DATA_DIR / "runs" / run_id / "results.csv").open() as source:
+                    last = list(csv.DictReader(source))[-1]
+                for column, key in {"train/box_loss": "box_loss", "train/cls_loss": "class_loss", "train/dfl_loss": "dfl_loss", "train/l1_loss": "l1_loss"}.items():
+                    if last.get(column):
+                        stats[key] = float(last[column])
+                stats["loss_source"] = "last completed epoch"
+        except (OSError, ValueError, IndexError):
+            pass
+    training_state["stats"] = stats
+    return training_state
+
+
+@app.get("/api/admin/ml/train-status",response_model=TrainingStatusResponse)
+def compact_training_status(_: str=Depends(require_admin)):
+    return {"training":training_status_snapshot(),"updated_at":utc_now()}
+
+
+@app.get("/api/admin/ml/samples/list",response_model=SampleListResponse)
+def compact_sample_list(label: str=Query("",max_length=48),review_state: Literal["pending","later","confirmed","corrected","rejected","unknown","reviewable","all"]="pending",limit: int=Query(10,ge=1,le=100),offset: int=Query(0,ge=0,le=2_147_483_647),after: str="",before: str="",_: str=Depends(require_admin)):
+    clauses=[];params=[]
+    if review_state=='reviewable':clauses.append("review_state IN ('pending','later')")
+    elif review_state!='all':clauses.append('review_state=?');params.append(review_state)
+    if label.strip():clauses.append('lower(COALESCE(confirmed_label,suggested_label))=lower(?)');params.append(label.strip())
+    if after or before:
+        try:after,before=sample_utc_range(after,before)
+        except SampleStorageError as exc:raise HTTPException(status_code=400,detail=str(exc)) from exc
+        clauses.extend(['julianday(created_at)>=julianday(?)','julianday(created_at)<julianday(?)']);params.extend([after,before])
+    where=' WHERE '+' AND '.join(clauses) if clauses else ''
+    with db_connection() as db:
+        count=db.execute('SELECT COUNT(*) FROM ml_samples'+where,params).fetchone()[0]
+        rows=db.execute('SELECT id,created_at,suggested_label,confirmed_label,COALESCE(confirmed_label,suggested_label) AS review_label,review_state,bbox,confidence,source_time_seconds FROM ml_samples'+where+' ORDER BY id DESC LIMIT ? OFFSET ?',[*params,limit,offset]).fetchall()
+    return {"samples":[dict(row) for row in rows],"total":count,"limit":limit,"offset":offset,"has_more":offset+len(rows)<count,"review_state":review_state,"label":label.strip(),"after":after or None,"before":before or None}
+
+
+@app.get("/api/admin/ml/samples/readiness",response_model=ReadinessResponse)
+def compact_sample_readiness(_: str=Depends(require_admin)):
+    with db_connection() as db:
+        rows=db.execute("SELECT COALESCE(confirmed_label,suggested_label) AS label,COUNT(*) AS count FROM ml_samples WHERE review_state IN ('confirmed','corrected') GROUP BY COALESCE(confirmed_label,suggested_label)").fetchall()
+    counts={str(row['label']):int(row['count']) for row in rows}
+    try:metadata=json.loads((ML_DATA_DIR/'active/metadata.json').read_text())
+    except (OSError,ValueError):metadata={}
+    if not isinstance(metadata,dict):metadata={}
+    metrics=metadata.get('metrics') or {}
+    if not isinstance(metrics,dict):metrics={}
+    installed=(ML_DATA_DIR/'active/best.pt').is_file()
+    metric=next((value for key,value in metrics.items() if 'map50-95' in str(key).lower() and type(value) in (int,float) and math.isfinite(value)),None) if installed else None
+    return {"sample_readiness":reviewed_sample_readiness(counts),"confirmed_class_counts":[dict(row) for row in rows],"installed_model_validation":{"installed":installed,"map50_95":metric,"dataset_source":metadata.get('dataset_source') if isinstance(metadata.get('dataset_source'),str) else None,"dataset_id":metadata.get('dataset_id') if isinstance(metadata.get('dataset_id'),str) else None,"run_id":metadata.get('run_id') if isinstance(metadata.get('run_id'),str) else None,"trained_at":metadata.get('trained_at') if isinstance(metadata.get('trained_at'),str) else None,"scope":"installed_model_training_run"},"training_metrics_endpoint":"/api/v1/admin/ml/train-status"}
 
 
 @app.get("/api/admin/ml/samples")
@@ -5722,60 +6146,11 @@ def list_ml_samples(label: str = "", limit: int = 250, offset: int = 0, _: str =
     except (OSError, json.JSONDecodeError):
         training_info = {}
     class_counts = {str(row["label"]): int(row["n"]) for row in confirmed_class_counts}
-    reviewed_total = sum(class_counts.values())
-    class_total = len(class_counts)
-    class_balance = min(class_counts.values()) / max(class_counts.values()) if class_counts else 0.0
-    volume_score = min(1.0, reviewed_total / 500) * 35
-    coverage_score = min(1.0, class_total / 8) * 25
-    balance_score = min(1.0, class_balance / 0.25) * 20 if class_counts else 0.0
+    maturity = reviewed_sample_readiness(class_counts)
     model_installed = trained_path.is_file()
-    model_score = 10.0 if model_installed else 0.0
-    model_metrics = training_info.get("metrics", {}) if isinstance(training_info.get("metrics", {}), dict) else {}
-    map_score_value = next((float(value) for key, value in model_metrics.items() if "map50-95" in str(key).lower() and isinstance(value, (int, float))), None)
-    validation_score = min(1.0, max(0.0, map_score_value / 0.5)) * 10 if map_score_value is not None else 0.0
-    maturity_score = round(min(100.0, volume_score + coverage_score + balance_score + model_score + validation_score))
-    if reviewed_total < 20 or class_total < 2:
-        maturity_level = "Foundation"
-    elif reviewed_total < 100 or class_total < 3:
-        maturity_level = "Developing"
-    elif not model_installed:
-        maturity_level = "Training-ready"
-    elif map_score_value is None:
-        maturity_level = "Trained · no validation metric"
-    else:
-        maturity_level = "Validation measured"
-    maturity = {"score": maturity_score, "level": maturity_level, "reviewed_samples": reviewed_total, "class_count": class_total, "class_balance": round(class_balance, 3), "map50_95": map_score_value, "components": {"sample_volume": round(volume_score), "class_coverage": round(coverage_score), "class_balance": round(balance_score), "trained_model": round(model_score), "validation": round(validation_score)}}
-    training_state = dict(ml_training_state)
-    launcher_progress = read_launcher_training_progress() if training_state.get("status") == "running" else None
-    if launcher_progress:
-        current_batch = int(training_state.get("batch") or 0)
-        current_total = int(training_state.get("batches") or 0)
-        if launcher_progress["batch"] >= current_batch and launcher_progress["batches"] >= current_total:
-            training_state.update(launcher_progress)
-            training_state["progress_source"] = "launcher_output"
-    stats = dict(training_state.get("stats") or {})
-    host = get_system_metrics()
-    for source, target in {"cpu_percent": "cpu_percent", "memory_used_gb": "system_memory_gb", "memory_total_gb": "system_memory_total_gb", "memory_percent": "system_memory_percent", "gpu_utilization_percent": "gpu_utilization_percent", "gpu_memory_used_mb": "gpu_memory_used_mb", "gpu_memory_total_mb": "gpu_memory_total_mb"}.items():
-        if host.get(source) is not None:
-            stats[target] = host[source]
-    # New Ultralytics versions expose named loss dictionaries; completed-epoch
-    # CSV metrics remain a fallback for an already-running older callback.
-    if not any(stats.get(key) is not None for key in ("box_loss", "class_loss")):
-        try:
-            import csv
-            run_id = training_state.get("run_id", "")
-            if run_id and Path(run_id).name == run_id:
-                with (ML_DATA_DIR / "runs" / run_id / "results.csv").open() as source:
-                    last = list(csv.DictReader(source))[-1]
-                for column, key in {"train/box_loss": "box_loss", "train/cls_loss": "class_loss", "train/dfl_loss": "dfl_loss", "train/l1_loss": "l1_loss"}.items():
-                    if last.get(column):
-                        stats[key] = float(last[column])
-                stats["loss_source"] = "last completed epoch"
-        except (OSError, ValueError, IndexError):
-            pass
-    training_state["stats"] = stats
+    training_state = training_status_snapshot()
     reviewable_total = sum(int(row["n"]) for row in totals if row["review_state"] in {"pending", "later"})
-    return {"samples": [dict(row) for row in rows], "counts": {row["review_state"]: row["n"] for row in totals}, "reviewable_total": reviewable_total, "filtered_reviewable_total": filtered_reviewable_total, "review_offset": offset, "review_limit": limit, "reviewable_class_counts": [{"label": row["label"], "count": int(row["n"])} for row in reviewable_class_counts], "confirmed_class_counts": [{"label": row["label"], "count": int(row["n"])} for row in confirmed_class_counts], "confirmed_classes": [row["label"] for row in confirmed_labels], "training_maturity": maturity, "capture_enabled": bool(setting and setting["value"] == "1"), "sample_total": int(collection_stats["total"] or 0), "sample_latest_at": collection_stats["latest"], "sample_limit": MAX_ML_SAMPLES, "training_epoch_options": list(TRAINING_EPOCH_OPTIONS), "supports_custom_training_epochs": True, "live_camera_count": live_camera_count, "live_object_types": live_object_types, "training": training_state, "training_logs": read_training_log(), "dataset_imports": list(load_public_dataset_imports().values()), "dataset_catalog": local_dataset_catalog(), "dataset_import": dict(ml_dataset_import_state), "dataset_prepare": dict(ml_dataset_prepare_state), "coco_dataset_ready": coco_dataset_layout_ready(), "training_devices": training_device_inventory(), "trained_model": {"installed": model_installed, "path": str(trained_path) if model_installed else "", "metadata": training_info}, "live_model": live_model}
+    return {"samples": [dict(row) for row in rows], "counts": {row["review_state"]: row["n"] for row in totals}, "reviewable_total": reviewable_total, "filtered_reviewable_total": filtered_reviewable_total, "review_offset": offset, "review_limit": limit, "reviewable_class_counts": [{"label": row["label"], "count": int(row["n"])} for row in reviewable_class_counts], "confirmed_class_counts": [{"label": row["label"], "count": int(row["n"])} for row in confirmed_class_counts], "confirmed_classes": [row["label"] for row in confirmed_labels], "training_maturity": maturity, "sample_readiness": maturity, "capture_enabled": bool(setting and setting["value"] == "1"), "sample_total": int(collection_stats["total"] or 0), "sample_latest_at": collection_stats["latest"], "sample_limit": storage_policy().sample_limit(), "sample_storage_warning": _sample_storage_warning, "training_epoch_options": list(TRAINING_EPOCH_OPTIONS), "supports_custom_training_epochs": True, "live_camera_count": live_camera_count, "live_object_types": live_object_types, "training": training_state, "training_logs": read_training_log(), "dataset_imports": list(load_public_dataset_imports().values()), "dataset_catalog": local_dataset_catalog(), "dataset_import": dict(ml_dataset_import_state), "dataset_prepare": dict(ml_dataset_prepare_state), "coco_dataset_ready": coco_dataset_layout_ready(), "training_devices": training_device_inventory(), "trained_model": {"installed": model_installed, "path": str(trained_path) if model_installed else "", "metadata": training_info}, "live_model": live_model}
 
 
 @app.get("/api/admin/ml/logs")
@@ -5868,6 +6243,7 @@ def list_ml_training_history(run_id: str | None = None, _: str = Depends(require
 
 @app.post("/api/admin/ml/datasets/import")
 def start_public_dataset_import(payload: dict[str, Any], _: str = Depends(require_admin)):
+    require_storage_capacity()
     dataset_id = str(payload.get("dataset", ""))
     if dataset_id == "uvh26":
         imported = load_public_dataset_imports().get("uvh26")
@@ -5968,6 +6344,7 @@ def build_combined_coco_reviewed_yaml(coco_yaml: Path, reviewed: list[tuple[int,
         stem = f"sample_{sample_id}"
         image_path = image_root / split / f"{stem}.jpg"
         label_path = label_root / split / f"{stem}.txt"
+        require_storage_capacity(len(image_bytes))
         image_path.write_bytes(image_bytes)
         label_id = class_ids[label.casefold()]
         label_path.write_text(f"{label_id} {bbox.replace(',', ' ')}\n", encoding="ascii")
@@ -6045,6 +6422,7 @@ def build_combined_uvh_reviewed_yaml(uvh_yaml: Path, reviewed: list[tuple[int, b
         if len(fields) != 4 or not all(np.isfinite(value) for value in (cx, cy, width, height)) or width <= 0 or height <= 0 or width > 1 or height > 1 or cx - width / 2 < -0.01 or cy - height / 2 < -0.01 or cx + width / 2 > 1.01 or cy + height / 2 > 1.01:
             raise RuntimeError(f"Reviewed sample {sample_id} has an invalid normalized bounding box; it was excluded from combined training.")
         class_id = known[canonical(raw_label).casefold()]
+        require_storage_capacity(len(image_bytes))
         (staging / "images" / split / f"{stem}.jpg").write_bytes(image_bytes)
         (staging / "labels" / split / f"{stem}.txt").write_text(f"{class_id} {cx:.8f} {cy:.8f} {width:.8f} {height:.8f}\n", encoding="ascii")
         reviewed_images += 1
@@ -6312,6 +6690,7 @@ def build_combined_coco_uvh_kaggle_reviewed_yaml(
             stem = f"sample_{sample_id}"
             (image_base / "reviewed" / split).mkdir(parents=True, exist_ok=True)
             (label_base / "reviewed" / split).mkdir(parents=True, exist_ok=True)
+            require_storage_capacity(len(image_bytes))
             (image_base / "reviewed" / split / f"{stem}.jpg").write_bytes(image_bytes)
             (label_base / "reviewed" / split / f"{stem}.txt").write_text(f"{class_id} {cx:.8f} {cy:.8f} {width:.8f} {height:.8f}\n", encoding="ascii")
             (reviewed_val if split == "val" else reviewed_train).append("./" + (Path("images") / "reviewed" / split / f"{stem}.jpg").as_posix())
@@ -6401,6 +6780,11 @@ def count_training_class_instances(data_yaml: Path, class_names: list[str]) -> t
 @app.post("/api/admin/ml/capture")
 def set_ml_capture(payload: dict[str, Any], _: str = Depends(require_admin)):
     enabled = bool(payload.get("enabled"))
+    if enabled:
+        current = storage_policy().snapshot()
+        if current['sample_count'] >= current['sample_limit']:
+            raise HTTPException(status_code=409, detail="Sample limit reached. Increase it in Settings → Storage before enabling collection.")
+        require_storage_capacity(current['estimated_bytes_per_sample'])
     with db_connection() as db:
         db.execute("INSERT INTO app_settings(key,value) VALUES('ml_capture_enabled',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", ("1" if enabled else "0",))
     return {"enabled": enabled}
@@ -6504,8 +6888,8 @@ def run_ml_training(device_choice: str, dataset_source: str, initial_model: str 
                 rows = db.execute("SELECT id,image,bbox,suggested_label,confirmed_label FROM ml_samples WHERE review_state IN ('confirmed','corrected') ORDER BY id").fetchall()
             labeled = [(row["id"], bytes(row["image"]), row["confirmed_label"] or row["suggested_label"], row["bbox"]) for row in rows]
             reviewed_labels = {item[2] for item in labeled}
-            if len(labeled) < 20 or len(reviewed_labels) < 2:
-                raise RuntimeError("Combined training needs at least 20 confirmed crops across at least 2 object types.")
+            if len(labeled) < 20 or len(reviewed_labels) < 1:
+                raise RuntimeError("Combined training needs at least 20 confirmed crops in one or more object types.")
             base_yaml, coco_classes = build_coco_dataset_yaml()
             yaml_path, labels = build_combined_coco_reviewed_yaml(base_yaml, labeled, coco_classes)
             sample_count = 118287 + len(labeled)
@@ -6518,8 +6902,8 @@ def run_ml_training(device_choice: str, dataset_source: str, initial_model: str 
                 rows = db.execute("SELECT id,image,bbox,suggested_label,confirmed_label FROM ml_samples WHERE review_state IN ('confirmed','corrected') ORDER BY id").fetchall()
             labeled = [(row["id"], bytes(row["image"]), row["confirmed_label"] or row["suggested_label"], row["bbox"]) for row in rows]
             reviewed_labels = {item[2] for item in labeled}
-            if len(labeled) < 20 or len(reviewed_labels) < 2:
-                raise RuntimeError("UVH-26 + reviewed training needs at least 20 confirmed samples across at least 2 object types.")
+            if len(labeled) < 20 or len(reviewed_labels) < 1:
+                raise RuntimeError("UVH-26 + reviewed training needs at least 20 confirmed samples in one or more object types.")
             yaml_path, labels, reviewed_count = build_combined_uvh_reviewed_yaml(Path(imported["data_yaml"]), labeled, list(imported.get("classes", [])))
             sample_count = int(imported.get("train_count", 0)) + int(imported.get("val_count", 0)) + reviewed_count
             dataset_name = "UVH-26 Indian road vehicles + human-reviewed samples"
@@ -6536,8 +6920,8 @@ def run_ml_training(device_choice: str, dataset_source: str, initial_model: str 
                 rows = db.execute("SELECT id,image,bbox,suggested_label,confirmed_label FROM ml_samples WHERE review_state IN ('confirmed','corrected') ORDER BY id").fetchall()
             labeled = [(row["id"], bytes(row["image"]), row["confirmed_label"] or row["suggested_label"], row["bbox"]) for row in rows]
             reviewed_labels = {str(item[2]).strip().casefold() for item in labeled if str(item[2]).strip()}
-            if len(labeled) < 20 or len(reviewed_labels) < 2:
-                raise RuntimeError("The combined source needs at least 20 confirmed samples across at least 2 object types.")
+            if len(labeled) < 20 or len(reviewed_labels) < 1:
+                raise RuntimeError("The combined source needs at least 20 confirmed samples in one or more object types.")
             yaml_path, labels, source_image_count = build_combined_coco_uvh_kaggle_reviewed_yaml(
                 Path(coco_import["data_yaml"]),
                 Path(uvh_import["data_yaml"]),
@@ -6561,8 +6945,8 @@ def run_ml_training(device_choice: str, dataset_source: str, initial_model: str 
                 rows = db.execute("SELECT id,image,bbox,suggested_label,confirmed_label FROM ml_samples WHERE review_state IN ('confirmed','corrected') ORDER BY id").fetchall()
             labeled = [(row["id"], bytes(row["image"]), row["confirmed_label"] or row["suggested_label"], row["bbox"]) for row in rows]
             reviewed_labels = {str(item[2]).strip().casefold() for item in labeled if str(item[2]).strip()}
-            if len(labeled) < 20 or len(reviewed_labels) < 2:
-                raise RuntimeError("The interim combined source needs at least 20 confirmed samples across at least 2 object types.")
+            if len(labeled) < 20 or len(reviewed_labels) < 1:
+                raise RuntimeError("The interim combined source needs at least 20 confirmed samples in one or more object types.")
             base_yaml, coco_classes = build_coco_dataset_yaml()
             yaml_path, labels, source_image_count = build_combined_coco_uvh_kaggle_reviewed_yaml(
                 Path(coco_import["data_yaml"]), None, Path(kaggle_import["data_yaml"]), labeled,
@@ -6576,8 +6960,8 @@ def run_ml_training(device_choice: str, dataset_source: str, initial_model: str 
                 rows = db.execute("SELECT id,image,bbox,review_state,suggested_label,confirmed_label FROM ml_samples WHERE review_state IN ('confirmed','corrected') ORDER BY id").fetchall()
             labeled = [(row["id"], bytes(row["image"]), row["confirmed_label"] or row["suggested_label"], row["bbox"]) for row in rows]
             labels = sorted({item[2] for item in labeled})
-            if len(labeled) < 20 or len(labels) < 2:
-                raise RuntimeError("Training needs at least 20 confirmed samples across at least 2 object types.")
+            if len(labeled) < 20 or len(labels) < 1:
+                raise RuntimeError("Training needs at least 20 confirmed samples in one or more object types.")
             job_dir = ML_DATA_DIR / "dataset"
             for split in ("train", "val"):
                 (job_dir / "images" / split).mkdir(parents=True, exist_ok=True)
@@ -6586,6 +6970,7 @@ def run_ml_training(device_choice: str, dataset_source: str, initial_model: str 
             for index, (sample_id, image_bytes, label, bbox) in enumerate(labeled):
                 split = "val" if index % 5 == 0 else "train"
                 stem = f"sample_{sample_id}"
+                require_storage_capacity(len(image_bytes))
                 (job_dir / "images" / split / f"{stem}.jpg").write_bytes(image_bytes)
                 (job_dir / "labels" / split / f"{stem}.txt").write_text(f"{label_ids[label]} {bbox.replace(',', ' ')}\n", encoding="ascii")
             names_yaml = "\n".join(f"  {index}: {json.dumps(label)}" for index, label in enumerate(labels))
@@ -6726,11 +7111,19 @@ def run_ml_training(device_choice: str, dataset_source: str, initial_model: str 
         # Seed the persistence clock before the first batch callback; keeping it
         # as None makes ``now - last_persisted_progress`` fail on batch one.
         last_persisted_progress = job_started
+        callback_epoch = None
+        callback_batch = 0
 
         def update_batch(trainer):
-            nonlocal batch_speed_ema, image_speed_ema, last_batch_time, last_persisted_progress
+            nonlocal batch_speed_ema, image_speed_ema, last_batch_time, last_persisted_progress, callback_epoch, callback_batch
             epoch_index = int(getattr(trainer, "epoch", 0))
-            batch_index = int(getattr(trainer, "batch_i", -1)) + 1
+            # Ultralytics does not expose its loop-local batch index on trainer.
+            # Count end-of-batch callbacks and reset on epoch changes (including resume).
+            if callback_epoch != epoch_index:
+                callback_epoch, callback_batch = epoch_index, 0
+                last_batch_time = None
+            callback_batch += 1
+            batch_index = callback_batch
             train_loader = getattr(trainer, "train_loader", None)
             total_batches = max(1, len(train_loader) if train_loader is not None else 1)
             fraction = min(1.0, max(0.0, batch_index / total_batches))
@@ -6925,6 +7318,7 @@ def run_ml_training(device_choice: str, dataset_source: str, initial_model: str 
 
 @app.post("/api/admin/ml/train")
 def start_ml_training(payload: dict[str, Any], _: str = Depends(require_admin)):
+    require_storage_capacity()
     if payload.get("daksh_recommendation_id"):
         original = {key: value for key, value in payload.items() if key not in {"daksh_recommendation_id", "daksh_mode"}}
         try:
@@ -7043,6 +7437,7 @@ def list_project_bundles(_: str = Depends(require_admin)) -> dict[str, Any]:
 
 @app.post("/api/admin/projects/export")
 def export_project_bundle(payload: dict[str, Any], _: str = Depends(require_admin)) -> Response:
+    require_storage_capacity()
     name = payload.get("name", "VAOS project")
     if not isinstance(name, str):
         raise HTTPException(status_code=400, detail="Bundle name must be text.")
@@ -7103,6 +7498,7 @@ async def import_project_bundle(file: UploadFile = File(...), passphrase: str = 
     saved = False
     reused = False
     if not dry_run:
+        require_storage_capacity(len(content)*2)
         PROJECT_BUNDLE_DIR.mkdir(parents=True, exist_ok=True)
         if saved_path.exists():
             if saved_path.is_symlink() or not _path_is_within(saved_path, PROJECT_BUNDLE_DIR):
@@ -7227,6 +7623,7 @@ def download_huggingface_yolo_model(payload: dict[str, Any], _: str = Depends(re
                 total += len(chunk)
                 if total > 2 * 1024 * 1024 * 1024:
                     raise RuntimeError("This model is larger than VAOS's 2 GB download limit.")
+                require_storage_capacity(len(chunk))
                 output.write(chunk)
         if total < 1_000_000 or bytes(prefix).lstrip().lower().startswith((b"<!doctype html", b"<html")):
             raise RuntimeError("The download was too small or was not a model file.")
@@ -7263,6 +7660,7 @@ async def upload_ml_model_source(file: UploadFile = File(...), _: str = Depends(
                 total += len(chunk)
                 if total > 2 * 1024 * 1024 * 1024:
                     raise HTTPException(status_code=413, detail="Model files must be 2 GB or smaller.")
+                require_storage_capacity(len(chunk))
                 target.write(chunk)
         if total < 1_000_000:
             raise HTTPException(status_code=400, detail="That file is too small to be a usable model checkpoint.")
@@ -7289,6 +7687,7 @@ async def upload_ml_model_source(file: UploadFile = File(...), _: str = Depends(
 
 @app.post("/api/admin/ml/enrichment")
 def start_ml_enrichment(payload: dict[str, Any], _: str = Depends(require_admin)):
+    require_storage_capacity()
     lock_acquired = False
     try:
         checkpoint = str(payload.get("checkpoint", "yolo26m"))
@@ -7305,8 +7704,8 @@ def start_ml_enrichment(payload: dict[str, Any], _: str = Depends(require_admin)
             with db_connection() as db:
                 reviewed_count = int(db.execute("SELECT COUNT(*) FROM ml_samples WHERE review_state IN ('confirmed','corrected')").fetchone()[0])
                 reviewed_types = int(db.execute("SELECT COUNT(DISTINCT COALESCE(confirmed_label,suggested_label)) FROM ml_samples WHERE review_state IN ('confirmed','corrected') AND COALESCE(confirmed_label,suggested_label) IS NOT NULL").fetchone()[0])
-            if reviewed_count < 20 or reviewed_types < 2:
-                raise HTTPException(status_code=409, detail="Confirm at least 20 reviewed samples across two object types before starting an update.")
+            if reviewed_count < 20 or reviewed_types < 1:
+                raise HTTPException(status_code=409, detail="Confirm at least 20 reviewed samples in one or more object types before starting an update.")
         if not ml_training_lock.acquire(blocking=False):
             raise HTTPException(status_code=409, detail="A training run is already active. Wait for it to finish before starting enrichment.")
         lock_acquired = True
@@ -7360,6 +7759,7 @@ def daksh_checkpoints(_: str = Depends(require_admin)):
 
 @app.post("/api/admin/ml/train/resume")
 def daksh_resume(payload: dict[str,Any], _: str = Depends(require_admin)):
+    require_storage_capacity()
     ident=payload.get('checkpoint_id')
     with daksh_runtime().db() as db:row=db.execute('SELECT body FROM checkpoints WHERE id=?',(ident,)).fetchone()
     if not row:raise HTTPException(status_code=404,detail="Checkpoint not found.")
