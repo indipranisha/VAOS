@@ -3,8 +3,8 @@
   "date": "2026-11-29",
   "timezone": "Asia/Kolkata",
   "python": {
-    "passed": 445,
-    "seconds": 38.483,
+    "passed": 448,
+    "seconds": 36.391,
     "ultralytics": "8.4.220"
   },
   "javascript": {
@@ -78,5 +78,11 @@
     "Native accelerator acceptance remains required.",
     "No physical USB-disconnection or vendor SIEM certification.",
     "LinkedIn direct requests are blocked; profile handle is confirmed by primary indexed LinkedIn result."
-  ]
+  ],
+  "promotion_fix": {
+    "cause": "Windows four-process SQLite counter lock contention",
+    "change": "bounded busy-only retries with jitter and rollback",
+    "regressions": 3,
+    "windows_required_consecutive_concurrency_runs": 5
+  }
 }

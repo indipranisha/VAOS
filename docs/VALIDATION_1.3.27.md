@@ -78,7 +78,7 @@ calibrate on a busy host. Automated checks cannot certify every usability scenar
 
 | Check | Result |
 | --- | --- |
-| Python application/API/security | 445 tests passed in 38.483s under isolated Ultralytics 8.4.220. |
+| Python application/API/security | 448 tests passed in 36.391s under isolated Ultralytics 8.4.220. |
 | JavaScript behavior | 32 passed; zero failures or skips. |
 | Integrated browser/accessibility | 52 cases, 13 pages, both themes at 1440/390px; zero reported WCAG A/AA violations, horizontal overflow or JavaScript errors. |
 | Local links and fragments | 138 passed; relative documentation targets all exist. |
@@ -92,3 +92,14 @@ calibrate on a busy host. Automated checks cannot certify every usability scenar
 The final hosted gate outcome, exact tested commit and workflow link are included
 in the published GitHub release and attached machine-readable evidence. The local
 report above does not substitute for those required hosted jobs.
+
+## Contention failure found during promotion
+
+The first hosted Windows gate exposed SQLite lock starvation in the existing
+four-process durable-counter test. The source now uses short, jittered busy waits
+within the existing bounded budget, retries only busy/locked errors, and rolls
+back before retry. Three additional regressions check no duplicate counts after
+a busy commit, immediate propagation of non-busy failures and budget exhaustion.
+The original four-process assertion remains enabled; all required hosted jobs
+are rerun against the corrected source before publication. Windows additionally
+requires five consecutive four-process counter runs, with every run required to pass.

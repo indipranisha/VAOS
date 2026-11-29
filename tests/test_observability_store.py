@@ -14,7 +14,7 @@ import tempfile
 import traceback
 import unittest
 from unittest.mock import patch
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import observability_siem as siem
@@ -797,6 +797,43 @@ class ObservabilityStoreTests(unittest.TestCase):
             result.close()
             ready.join_thread()
             result.join_thread()
+
+    def test_counter_busy_retries_roll_back_without_double_counting(self):
+        initialize_database(self.database)
+        original_connection = store._connection
+        attempts = []
+
+        @contextmanager
+        def transient_commit_busy(path, **kwargs):
+            with original_connection(path, **kwargs) as db:
+                yield db
+                attempts.append(1)
+                if len(attempts) <= 2:
+                    # A busy commit must roll back before the entire write retries.
+                    raise sqlite3.OperationalError("database is locked")
+
+        with patch.object(store, "_connection", transient_commit_busy):
+            buffer_counter_delta(self.database, metric_key="api.requests", delta=7)
+        self.assertEqual(len(attempts), 3)
+        self.assertEqual(flush_counter_buffer(self.database), 7)
+        self.assertEqual(overview(self.database)["kpis"]["api_requests"]["value"], 7)
+
+    def test_counter_non_busy_storage_error_is_not_retried(self):
+        initialize_database(self.database)
+        with patch.object(store, "_connection", side_effect=sqlite3.OperationalError("database or disk is full")) as connect:
+            with self.assertRaisesRegex(sqlite3.OperationalError, "disk is full"):
+                buffer_counter_delta(self.database, metric_key="api.requests")
+        self.assertEqual(connect.call_count, 1)
+
+    def test_counter_busy_retry_budget_expires(self):
+        initialize_database(self.database)
+        with patch.object(store, "_connection", side_effect=sqlite3.OperationalError("database is locked")) as connect, \
+             patch.object(store.time, "monotonic", side_effect=[0.0, 0.0, 5.01]):
+            with self.assertRaisesRegex(sqlite3.OperationalError, "database is locked"):
+                buffer_counter_delta(self.database, metric_key="api.requests")
+        self.assertEqual(connect.call_count, 1)
+        with closing(sqlite3.connect(self.database)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM observability_counter_buffer").fetchone()[0], 0)
 
     def test_failed_counter_buffer_flush_keeps_pending_data(self):
         initialize_database(self.database)

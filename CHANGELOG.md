@@ -10,6 +10,7 @@ This file records work in the current source tree. It does not imply a tagged re
 - Corrects service-status ARIA grouping and a Windows-only telemetry test cleanup race.
 - Adds native PowerShell parsing and bounded real CPU training/calibration to container CI.
 - Preserves live training environments; see [release notes](docs/RELEASE_NOTES_1.3.27.md) and [validation](docs/VALIDATION_1.3.27.md).
+- Fix Windows concurrent telemetry-counter lock starvation with bounded busy-only retries; verify rollback, no duplicate counts and deadline exhaustion.
 
 ## v1.3.24 — stable · 2026-11-29
 

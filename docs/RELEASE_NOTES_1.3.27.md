@@ -23,6 +23,7 @@ remain available. Publishing source does not restart or migrate a running job.
 | CPU test limits | The validation tool sets the upstream CPU-thread constant as well as PyTorch's thread count. | Ultralytics CPU device selection can otherwise reset the requested test cap. |
 | Accessibility | The service-status container has an explicit ARIA group role. | Its accessible label requires a nameable semantic role; browser CI caught the missing role. |
 | Windows fixtures | A temporary telemetry database is cleaned after TestClient lifecycle workers stop. | Remove an intermittent Windows handle-cleanup race without disabling assertions. |
+| Telemetry contention | Primary counter writes retry only SQLite busy/locked errors with short jittered waits within a bounded budget. Non-contention storage failures still reach durable fallback. | Four-process Windows testing found lock starvation; rollback/retry tests protect against duplicate counts. |
 | Publishing workflow | `AGENTS.md` records the owner's publishing command, gates and data-protection requirements. | Keep future chats consistent without relying on this conversation's full history. |
 | Documentation | README, dependency policy, installation guide, knowledgebase, release records and wiki are synchronized. | Make release status, tested scope and activation requirements clear. |
 

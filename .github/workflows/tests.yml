@@ -43,6 +43,14 @@ jobs:
           if ($vaosParseErrors.Count) { throw ($vaosParseErrors | Out-String) }
       - name: Run isolated API/security contract tests
         run: python -m unittest discover -s tests -v
+      - name: Stress concurrent Windows counter writers
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          1..5 | ForEach-Object {
+            python -m unittest discover -s tests -p test_observability_store.py -k durable_counter_upsert -v
+            if ($LASTEXITCODE -ne 0) { throw "Concurrent counter regression failed on iteration $_" }
+          }
       - uses: actions/setup-node@v6
         with:
           node-version: '22'

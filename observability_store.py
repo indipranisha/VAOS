@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 import os
+import random
 import re
 import sqlite3
 import threading
@@ -691,15 +692,28 @@ def buffer_counter_delta(
     bucket_epoch -= bucket_epoch % seconds
     bucket_start = datetime.fromtimestamp(bucket_epoch, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     path = Path(db_path).expanduser().resolve()
-    # Counter writes are on request/frame paths, but a two-second SQLite
-    # busy window still flaked under four independent Windows workers in CI.
-    # Keep contention bounded; callers retain their durable fallback on failure.
-    with _connection(path, timeout_seconds=5.0) as db:
-        db.execute(
-            "INSERT INTO observability_counter_buffer(buffer_id,metric_key,bucket_start,dimensions_json,delta,updated_at) VALUES(?,?,?,?,?,?) "
-            "ON CONFLICT(metric_key,bucket_start,dimensions_json) DO UPDATE SET delta=observability_counter_buffer.delta+excluded.delta,updated_at=excluded.updated_at",
-            (uuid.uuid4().hex, metric_key, bucket_start, dimensions_json, increment, normalized_time),
-        )
+    # Short busy waits with jitter let independent Windows writers make progress
+    # instead of repeatedly colliding inside one long SQLite busy-handler wait.
+    # Keep the same overall five-second budget; callers retain durable fallback.
+    deadline = time.monotonic() + 5.0
+    while True:
+        remaining = deadline - time.monotonic()
+        try:
+            with _connection(path, timeout_seconds=min(0.1, max(0.05, remaining))) as db:
+                db.execute(
+                    "INSERT INTO observability_counter_buffer(buffer_id,metric_key,bucket_start,dimensions_json,delta,updated_at) VALUES(?,?,?,?,?,?) "
+                    "ON CONFLICT(metric_key,bucket_start,dimensions_json) DO UPDATE SET delta=observability_counter_buffer.delta+excluded.delta,updated_at=excluded.updated_at",
+                    (uuid.uuid4().hex, metric_key, bucket_start, dimensions_json, increment, normalized_time),
+                )
+            return
+        except sqlite3.OperationalError as exc:
+            code = getattr(exc, "sqlite_errorcode", None)
+            busy = (code & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) if isinstance(code, int) else str(exc).lower().startswith(("database is locked", "database table is locked"))
+            remaining = deadline - time.monotonic()
+            if not busy or remaining <= 0:
+                raise
+            time.sleep(min(remaining, random.uniform(0.005, 0.025)))
+
 
 
 def flush_counter_buffer(db_path: str | Path, *, maximum: int = 250) -> int:
