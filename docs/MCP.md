@@ -4,7 +4,7 @@ VAOS includes an optional Model Context Protocol (MCP) bridge. MCP hosts that su
 
 New installations expose only the **Diagnostics** group by default. Administrators opt in to other groups in Settings and each token also needs the corresponding group. Existing saved group selections are preserved; this default change does not silently rewrite an installation's saved MCP policy. For a step-by-step explanation of every Settings switch, see [MCP controls in VAOS Settings](MCP_SETTINGS.md).
 
-See [1.3.23 API/MCP feature coverage](API_MCP_FEATURES.md) for all 30 tools, including 18 recent additions and the dedicated Storage permission group.
+See [current API/MCP feature coverage](API_MCP_FEATURES.md) for all 30 tools, including 18 recent additions and the dedicated Storage permission group.
 
 ## Core MCP tools and resources
 
@@ -137,6 +137,10 @@ Daksh-AI **1.3.3**: see [Daksh capabilities and API contracts](DAKSH_AI.md). The
 
 The OpenAPI-discovered Training tool group includes `GET /admin/training-adviser/history`, `POST /admin/training-adviser/history/retrain`, and `POST /admin/training-adviser/engine/start` / `stop`. Use the same `/api/v1` base and policy as other adviser operations. These writes are sensitive actions and MCP-bound control tokens require exact-request human approval; read-only tokens cannot invoke them. Stop targets Daksh supervision and its adviser workers, not detector training. Historical candidates never bypass calibrated safety promotion requirements. The Detection page uses the unchanged Samples group operations; moving the UI does not widen token access.
 
-## Current extended contracts · 1.3.23
+## Current extended contracts · 1.3.27 (introduced in 1.3.23)
 
 The bridge now includes named tools for feature discovery, compact sample/review/readiness/training/host reads, storage budgets, exact range previews/deletion/transfer/jobs, release checks and Daksh status/control/history. New storage operations require the Storage group rather than Review/Engine settings. Existing tokens are not automatically elevated. API Explorer publishes capability, sensitive-read/action, deletion and approval requirements from OpenAPI. Browser login/logout and token management remain human-only. See [contracts, migration and examples](API_MCP_FEATURES.md).
+
+## Release 1.3.27 compatibility
+
+The API/MCP shapes and scoped approval rules are unchanged from stable 1.3.24. Runtime/build dependencies and update grouping are documented in [release notes](RELEASE_NOTES_1.3.27.md); the [validation record](VALIDATION_1.3.27.md) separates the tested new source from the older running service.

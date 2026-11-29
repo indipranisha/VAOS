@@ -1,0 +1,82 @@
+{
+  "version": "1.3.27",
+  "date": "2026-11-29",
+  "timezone": "Asia/Kolkata",
+  "python": {
+    "passed": 445,
+    "seconds": 38.483,
+    "ultralytics": "8.4.220"
+  },
+  "javascript": {
+    "passed": 32,
+    "failed": 0
+  },
+  "browser": {
+    "cases": 52,
+    "pages": 13,
+    "themes": [
+      "dark",
+      "light"
+    ],
+    "viewport_widths": [
+      1440,
+      390
+    ],
+    "local_links": 138,
+    "errors": 0,
+    "violations": 0,
+    "gpu_disabled": true
+  },
+  "interactive": {
+    "checks": [
+      "Browser login",
+      "Three summary cards / two training columns at 1440 and 1024px",
+      "1\u201310 image batch slider accepts all values without starting training",
+      "Training stacks on mobile",
+      "Class distribution modal opens and dismisses with Escape",
+      "Zoom preview previous/next keyboard navigation and five review actions",
+      "Storage measurements complete and enable inputs",
+      "Sample cap below current count cannot be saved",
+      "Over-budget storage allocation cannot be saved",
+      "Day preview returns synthetic count and size",
+      "All eight observability sections start collapsed",
+      "Live event stream starts collapsed",
+      "Hardware modal opens, closes and unloads iframe",
+      "Legacy Detection URL redirects to canonical path",
+      "Logout revokes session and protects Settings"
+    ],
+    "count": 15
+  },
+  "api_concurrency": {
+    "requests": 40,
+    "concurrency": 4,
+    "errors": 0,
+    "p50_ms": 5.8,
+    "p95_ms": 62.3,
+    "maximum_ms": 81.9,
+    "scope": "isolated synthetic data on a busy training host; not a production capacity benchmark"
+  },
+  "security": {
+    "baseline_packages": 83,
+    "baseline_known_advisories": 0,
+    "isolated_ultralytics": "8.4.220",
+    "isolated_known_advisories": 0,
+    "browser_tool_known_advisories": 0
+  },
+  "links": {
+    "relative_missing": [],
+    "external_targets": 27,
+    "linkedin_direct_status": 999,
+    "linkedin_index_identity_confirmed": true
+  },
+  "live_runtime": {
+    "app": "1.3.11",
+    "ultralytics": "8.4.183",
+    "training": "preserved; no restart or package replacement"
+  },
+  "limits": [
+    "Native accelerator acceptance remains required.",
+    "No physical USB-disconnection or vendor SIEM certification.",
+    "LinkedIn direct requests are blocked; profile handle is confirmed by primary indexed LinkedIn result."
+  ]
+}

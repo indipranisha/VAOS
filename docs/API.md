@@ -294,6 +294,10 @@ metrics remain in `training`. These three sources must not be combined as an acc
 
 Storage-group endpoints (Review in 1.3.21–1.3.22) under `/api/v1/admin/ml/samples/storage` provide read-only `/preview` (offset-aware `after`/`before`, inclusive/exclusive) and `/volumes`, plus background `DELETE /range` and `POST /transfer`. Both mutations require a fresh `preview_token` and matching `confirm_count`; transfer also requires an allowed `volume_id`. HTTP 202 returns a `job_id`; read `/jobs/{job_id}` until complete/copy_only/failed before assuming an operation succeeded. Transfer verifies images and metadata before local deletion and requires private-image sensitive-read grants. MCP treats transfer as both a deletion and sensitive action, with the usual control scope and exact-request approvals. See [sample storage contracts and archive format](SAMPLE_STORAGE.md).
 
-### Extended feature contracts · 1.3.23
+### Extended feature contracts · 1.3.27 (introduced in 1.3.23)
 
 New compact GET endpoints: `/api/v1/admin/capabilities`, `/admin/ml/samples/list`, `/admin/ml/samples/readiness`, `/admin/ml/train-status`, and `/admin/hardware/telemetry` (all latter paths use the same `/api/v1` prefix). Release checks are now documented at `/api/v1/admin/releases`. The dedicated Storage group controls storage limits and all `/admin/ml/samples/storage/*` operations; prior Review/Engine settings token grants are not automatically extended. Full `/admin/status` now needs sensitive reads because it contains camera credentials; use hardware telemetry for metrics without credentials. OpenAPI includes permission/approval metadata consumed by the MCP bridge and API Explorer. See [feature matrix and migration](API_MCP_FEATURES.md).
+
+## Release 1.3.27 compatibility
+
+The API/MCP shapes and scoped approval rules are unchanged from stable 1.3.24. Runtime/build dependencies and update grouping are documented in [release notes](RELEASE_NOTES_1.3.27.md); the [validation record](VALIDATION_1.3.27.md) separates the tested new source from the older running service.

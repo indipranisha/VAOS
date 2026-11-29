@@ -20,8 +20,8 @@ can then be deleted after their pull requests close. Closing an old proposal doe
 not erase its review history. Do not suppress a dependency or security alert merely
 to reduce the branch count.
 
-The published stable application release remains v1.3.24. Source configuration
-1.3.25 is a subsequent change and does not create a stable tag or release. The
-operator's full publishing workflow is required for the next stable publication.
+The grouped policy introduced in source 1.3.25 is included in stable v1.3.27.
+Dependency proposals remain separate from a stable publication; use the full
+publishing workflow before releasing another application version.
 
 Reference: https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference

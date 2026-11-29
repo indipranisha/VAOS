@@ -1,6 +1,6 @@
-# VAOS 1.3.26
+# VAOS 1.3.27
 
-Stable release: [v1.3.24](https://github.com/indipranisha/VAOS/releases/tag/v1.3.24). [Release notes](docs/RELEASE_NOTES_1.3.24.md) · [Validation and limits](docs/VALIDATION_1.3.24.md).
+Stable release: [v1.3.27](https://github.com/indipranisha/VAOS/releases/tag/v1.3.27). [Release notes](docs/RELEASE_NOTES_1.3.27.md) · [Validation and limits](docs/VALIDATION_1.3.27.md).
 
 **VAOS — Video Analytics Operating System** is a self-hosted video analytics application. Camera processing, face templates, reviewed samples, model files and event records are stored on the VAOS host.
 
@@ -40,7 +40,7 @@ The Windows launcher installs local dependencies, optional object-detection supp
 
 ## Cross-platform support status
 
-The source includes CPU fallback, NVIDIA CUDA selection and conditional Apple MPS selection. Contract checks are configured for Windows, macOS and Ubuntu; the optional MCP stdio protocol check also runs against the official SDK client on that matrix. A passing CI result and native Mac/Linux device evidence are still required before those combinations are certified. The Windows launcher and temporary tunnel controls remain Windows-specific. VAOS cannot promise operation on arbitrary RAM or every GPU vendor; see the [platform matrix](docs/PLATFORM_SUPPORT.md) for setup steps and boundaries.
+The source includes CPU fallback, NVIDIA CUDA selection and conditional Apple MPS selection. Release contracts run on Windows, macOS Intel and Ubuntu, including official MCP SDK hosts. Native Apple Silicon CPU checkpoint compatibility and fresh Linux CPU-container train/resume/calibration checks provide additional evidence. Native MPS/CUDA workloads and target-camera/driver acceptance remain operator responsibilities. The Windows tunnel launcher remains platform-specific. See the [platform matrix](docs/PLATFORM_SUPPORT.md) and [release validation](docs/VALIDATION_1.3.27.md) for measured scope and limits.
 
 ## Deploy on a production server
 
@@ -125,7 +125,7 @@ For staging, launch with `VAOS_ENV=staging ./.venv/bin/python start_vaos.py --da
 
 VAOS checks published stable GitHub releases and shows a dismissible update notice. About includes release notes, issue reporting and a manual check. Installation remains manual in this first stage. See [software update behavior](docs/SOFTWARE_UPDATES.md) for offline handling, opt-out and safe upgrade guidance.
 
-Published stable documentation: **1.3.24**. Current source: **1.3.26**. See the [knowledgebase](docs/KNOWLEDGEBASE.md), [release notes](docs/RELEASE_NOTES_1.3.24.md) and [validation record](docs/VALIDATION_1.3.24.md).
+Current release and source documentation: **1.3.27**. See the [knowledgebase](docs/KNOWLEDGEBASE.md), [release notes](docs/RELEASE_NOTES_1.3.27.md) and [validation record](docs/VALIDATION_1.3.27.md).
 
 This release consolidates the Detection and training workspace improvements,
 Daksh engine controls and supervision fixes, configurable storage and verified
@@ -146,6 +146,6 @@ UI navigation and browser-account update: [1.3.10 source notes](docs/RELEASE_NOT
 
 [API/MCP coverage](docs/API_MCP_FEATURES.md): 30 tools, compact diagnostics/review/training endpoints, scoped storage controls and permission discovery.
 
-Source configuration 1.3.25 groups routine dependency updates into one Python and one Actions proposal. Security updates remain separate. See [dependency policy](docs/DEPENDENCY_UPDATES.md). The published stable release remains v1.3.24.
+Source configuration 1.3.25 groups routine dependency updates into one Python and one Actions proposal. Security updates remain separate. See [dependency policy](docs/DEPENDENCY_UPDATES.md). These configuration changes are included in stable v1.3.27.
 
 Detector installations now target Ultralytics 8.4.220. See [compatibility and safe activation](docs/ULTRALYTICS_UPGRADE_8.4.220.md). Do not upgrade the environment of an active training process.

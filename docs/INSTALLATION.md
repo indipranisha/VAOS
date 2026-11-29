@@ -22,7 +22,7 @@ python start_vaos.py
 
 The launcher starts both services on loopback, opens the dashboard, writes logs under `data/logs/local-launcher-*`, and stops only the child services it started when you press Ctrl+C (or, on Unix-like systems, send it SIGTERM). Use `python start_vaos.py --help` to select a separate data folder or suppress automatic browser opening. It does not create a public tunnel. On a fresh data directory the generated password is written to `data/admin_password.txt`; protect that file. Never expose the development services directly to the internet. The Windows-specific `start_windows.bat` remains available when its Quick Tunnel and launcher controls are needed.
 
-**Apple Silicon:** the base application runs on CPU. For object detection/training, install the PyTorch and torchvision build recommended for your Mac/Python combination, then install the detector requirements. VAOS offers MPS only when the installed runtime reports it available and falls back to CPU otherwise. No Mac device was available for native verification in this checkout; see [platform support](PLATFORM_SUPPORT.md) before relying on GPU behavior.
+**Apple Silicon:** the base application runs on CPU. For object detection/training, install the PyTorch and torchvision build recommended for your Mac/Python combination, then install the detector requirements. VAOS offers MPS only when the installed runtime reports it available and falls back to CPU otherwise. Native Apple Silicon CPU inference and checkpoint compatibility were verified for the 8.4.220 upgrade. New-runtime MPS validation remains a maintenance-window task; see [platform support](PLATFORM_SUPPORT.md).
 
 ## Optional object detection and training
 

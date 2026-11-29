@@ -42,7 +42,7 @@ See [creator and community credits](CREDITS.md) for the creator's role and profi
 
 This documentation describes the source tree and marks untested or incomplete behavior explicitly. It is not evidence that every feature has been released or tested on a live camera or GPU.
 
-Current source documentation: **1.3.24** (not yet deployed/published). See the main documentation index and release knowledgebase for current product behavior. Historical validation records retain their original versions.
+Current release documentation: **1.3.27**. See the main documentation index and release knowledgebase for current product behavior. Historical validation records retain their original versions.
 
 API/MCP feature coverage and upgrade limits: docs/API.md, docs/MCP.md and docs/KNOWLEDGEBASE.md (see current feature contracts).
 
@@ -76,3 +76,7 @@ Routine dependency updates are grouped to reduce branch clutter; security update
 ## Ultralytics compatibility update — source 1.3.26
 
 The next detector installation is pinned to 8.4.220. See [upgrade behavior and evidence](ULTRALYTICS_UPGRADE_8.4.220.md), [source notes](RELEASE_NOTES_1.3.26.md) and [validation](VALIDATION_1.3.26.md). Active training keeps its existing environment until a safe maintenance window.
+
+## Stable release 1.3.27
+
+See [release notes](RELEASE_NOTES_1.3.27.md) and [release validation](VALIDATION_1.3.27.md). This release consolidates grouped dependency proposals and the validated Ultralytics 8.4.220 installer/build pin. Running services and active training keep their current environment until a maintenance window.

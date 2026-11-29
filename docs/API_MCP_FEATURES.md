@@ -1,6 +1,6 @@
-# API and MCP coverage — VAOS 1.3.23 source
+# API and MCP coverage — VAOS 1.3.27
 
-The installed source now exposes 30 MCP tools (18 added in this update) through the existing local stdio bridge, plus OpenAPI and policy resources. Capabilities are discovered from the **running** backend, not assumed from files on disk. The bridge does not provide a hosted HTTP/SSE MCP endpoint.
+The source exposes 30 MCP tools (the extended set of 18 was introduced in 1.3.23) through the existing local stdio bridge, plus OpenAPI and policy resources. Capabilities are discovered from the **running** backend, not assumed from files on disk. The bridge does not provide a hosted HTTP/SSE MCP endpoint.
 
 ## Recent-feature coverage
 
@@ -64,3 +64,5 @@ For a range, the caller must supply timezone-aware timestamps. An IST day can be
 Restart the updated VAOS backend **after active training finishes**, then reload the MCP host so it discovers the new tools. Keep VAOS_BASE_URL pointed to the current admin port. An old backend cannot serve new contracts merely because its templates or bridge source have changed; the bridge now explains missing-operation/version mismatch errors. Storage checkboxes are disabled when the running backend does not advertise that group.
 
 Local tests cover permission boundaries, read-only/private-read/deletion enforcement, exact approval payload forwarding, compact sample/time/state filtering, readiness/model provenance separation, OpenAPI metadata, tool telemetry names and real SDK stdio tool discovery. These are not physical GPU/sensor, external-drive, third-party SIEM or model-training benchmarks. This contract update does not change Daksh resource bounds or repair previously diagnosed worker identity failures.
+
+Release 1.3.27 retains these contracts. Grouped dependency proposals and the Ultralytics installer pin do not expand token permissions or auto-migrate running services. See [release validation](VALIDATION_1.3.27.md).

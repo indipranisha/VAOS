@@ -1,8 +1,8 @@
 # Ultralytics 8.4.220 compatibility update
 
 Checked 29 November 2026. Upstream's current stable PyPI release is **8.4.220**
-(released 26 November), replacing VAOS's 8.4.183 build pin. Source version is
-1.3.26; the published VAOS stable release remains 1.3.24.
+(released 26 November), replacing VAOS's 8.4.183 build pin. The compatibility update was prepared in source 1.3.26 and is included in
+VAOS stable 1.3.27.
 
 ## Changes
 

@@ -2,6 +2,15 @@
 
 This file records work in the current source tree. It does not imply a tagged release or that the running services have loaded these changes.
 
+## v1.3.27 — stable · 2026-11-29
+
+- Includes grouped routine Python/Actions dependency proposals with independent security groups.
+- Pins Ultralytics 8.4.220 for new builds/installations and synchronizes its THOP/Platform minimums.
+- Validates existing model inference, optimizer-preserving checkpoint resume and CPU calibration.
+- Corrects service-status ARIA grouping and a Windows-only telemetry test cleanup race.
+- Adds native PowerShell parsing and bounded real CPU training/calibration to container CI.
+- Preserves live training environments; see [release notes](docs/RELEASE_NOTES_1.3.27.md) and [validation](docs/VALIDATION_1.3.27.md).
+
 ## v1.3.24 — stable · 2026-11-29
 
 - Consolidates the 1.3.4–1.3.23 UI, storage, API/MCP, navigation and update-check work.

@@ -1,19 +1,30 @@
 # Operating-system and hardware support
 
-## Support promise
+## Support scope
 
-VAOS has source-level support paths for Windows, macOS and Linux, with CPU as the fallback and optional NVIDIA CUDA or Apple MPS when the installed PyTorch build reports the device as available. CI contract checks are configured for Windows, macOS and Ubuntu. This does **not** certify every OS release, GPU vendor, driver, Python build, camera, workload, or memory size. Staging remains blocked until clean-install and device-specific checks are recorded on representative hosts.
+VAOS has Windows, macOS and Linux paths, with CPU fallback and optional NVIDIA
+CUDA or Apple MPS when the installed PyTorch build reports availability. Release
+contracts run on Windows, macOS Intel and Ubuntu; local Apple Silicon CPU evidence
+and fresh Linux CPU-container checks supplement that matrix. See the current
+[release validation](VALIDATION_1.3.27.md) for exact results. These checks do not
+certify every OS release, driver, accelerator, camera, workload or memory size.
 
-## Current implementation status
+## Current evidence and remaining acceptance
 
-| Environment | Intended operation | Current evidence and limits |
+| Environment | Verified scope | Remaining acceptance |
 | --- | --- | --- |
-| Windows + CPU | Admin/camera services, CPU inference and CPU training | Native Windows launcher is maintained. CPU and dataset-path selection have automated tests; the repository suite passed on this host on 2026-11-15. This does not certify camera hardware or a full ML run. |
-| Windows + NVIDIA CUDA | CUDA inference and training | NVIDIA detection uses `nvidia-smi`; the current Windows launcher installs the Windows CUDA runtime. A two-GPU Windows training run is not release-certified. |
-| macOS + Apple Silicon | CPU or PyTorch MPS inference/training | MPS selection and fallback logic are simulated in unit tests; native startup commands are below. No Mac or Apple GPU is available in this verification environment. CI is configured, but a passing CI result and real-device check are still required. |
-| Linux + CPU | Services and CPU inference/training | Native manual startup commands and Docker deployment are documented. Ubuntu CI is configured; this environment has no working Linux distribution, so there is no local Linux result. |
-| Linux + NVIDIA CUDA | CUDA inference/training in the GPU Docker deployment | Compose has an NVIDIA runtime override and requires an explicitly selected compatible PyTorch wheel. It still requires clean-image build and GPU-host verification. |
-| AMD, Intel, and other accelerators | Not a supported release target yet | No complete device discovery, telemetry, install matrix, or hardware validation exists for these vendors. CPU fallback may work if their PyTorch build can import, but that is not accelerator support. |
+| Windows + CPU | Hosted Python 3.12 app/API/security/CLI contracts and native PowerShell launcher parsing. | Full native Windows ML workloads, camera hardware and target-host clean installation. |
+| Windows + NVIDIA CUDA | NVIDIA discovery and runtime/device selection paths; installer uses a compatible PyTorch CUDA build. | Real CUDA training/inference, driver combinations and multiple GPUs. |
+| macOS + Apple Silicon | Native CPU checkpoint inference, synthetic training and optimizer-preserving 8.4.183-to-8.4.220 resume; app/browser/API checks on the Mac. | The existing live MPS job remains on its prior environment. Validate the upgraded runtime on MPS after active jobs finish. |
+| macOS Intel | Hosted app/security/CLI and official MCP SDK contracts. | Target-machine camera/accelerator workloads. |
+| Linux + CPU | Fresh production admin/camera images and authentication; Ultralytics 8.4.220 imports, real bounded CPU train/resume/calibration and installed-package advisory checks. | Large production data, capacity, restore procedures and intended camera hardware. |
+| Linux + NVIDIA CUDA | Documented NVIDIA Compose override with an explicitly selected compatible wheel index. | Fresh CUDA-image and real GPU-host validation. CPU-image success does not certify CUDA. |
+| AMD, Intel and other accelerators | Generic CPU fallback and OS host telemetry where available. | Vendor-specific accelerator discovery, telemetry and workload certification. |
+
+Use local staging credentials only on a protected local installation. Production
+requires independent strong secrets, HTTPS and an administrator access boundary.
+A library upgrade does not migrate a running training process; schedule a safe
+maintenance window rather than changing its shared environment during a run.
 
 ## Native macOS and Linux quick start
 

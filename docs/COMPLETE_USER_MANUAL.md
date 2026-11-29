@@ -1,6 +1,6 @@
 # VAOS 1.1.0 complete user manual
 
-> Current release: **1.3.24**. See [release notes](RELEASE_NOTES_1.3.24.md) and [validation](VALIDATION_1.3.24.md). Earlier dated assessments below remain historical; current storage and API/MCP changes are documented in [storage](STORAGE.md), [sample management](SAMPLE_STORAGE.md) and [feature contracts](API_MCP_FEATURES.md).
+> Current release: **1.3.27**. See [release notes](RELEASE_NOTES_1.3.27.md) and [validation](VALIDATION_1.3.27.md). Earlier dated assessments below remain historical; current storage and API/MCP changes are documented in [storage](STORAGE.md), [sample management](SAMPLE_STORAGE.md) and [feature contracts](API_MCP_FEATURES.md).
 
 This manual explains what VAOS does, how its parts fit together, how to install and operate it, and how to remove it safely. Read the [release status](PROJECT_STATUS.md) and [platform matrix](PLATFORM_SUPPORT.md) before using it outside a local workstation. A feature appearing in the interface is not proof that it has been certified for every operating system, camera, GPU or deployment.
 

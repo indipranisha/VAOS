@@ -53,7 +53,7 @@ async function main() {
       }
       if (status >= 400 || response.url().includes('/login')) failures.push({href,status});
     }
-    fs.writeFileSync(path.join(output,'accessibility-links.json'),JSON.stringify({results,localLinks,errors,failures},null,2));
+    fs.writeFileSync(path.join(output,'accessibility-links.json'),JSON.stringify({results,localLinks,externalLinks:[...links].filter(href=>/^https?:\/\//i.test(href)),errors,failures},null,2));
     if (failures.length || errors.length) throw Error(JSON.stringify({failures,errors}));
     console.log(`Browser accessibility passed: ${results.length} page/theme/viewport cases; ${localLinks.length} local links; no WCAG A/AA violations, page overflow or JavaScript errors.`);
   } finally {

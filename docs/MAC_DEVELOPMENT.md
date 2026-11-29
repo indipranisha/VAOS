@@ -12,7 +12,7 @@ This guide is for moving the current VAOS development checkout to an Apple Silic
 
 ## Move the current work to the Mac
 
-The canonical branch is `main`; the exact stable release is tagged `v1.3.24`. Earlier Mac and staging histories remain reachable through Git history. Runtime checkpoints and personal data are not replaced by fetching a release.
+The canonical branch is `main`; the exact stable release is tagged `v1.3.27`. Earlier Mac and staging histories remain reachable through Git history. Runtime checkpoints and personal data are not replaced by fetching a release.
 
 1. Install Apple's Xcode Command Line Tools and Git. Install Python 3.12 using your preferred trusted package manager or Python.org installer.
 2. Clone VAOS and create a work branch at the handoff's stated base:

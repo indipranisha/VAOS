@@ -1,5 +1,5 @@
-Current stable release: v1.3.24; canonical branch: main.
-See docs/RELEASE_NOTES_1.3.24.md and docs/VALIDATION_1.3.24.md.
+Current stable release: v1.3.27; canonical branch: main.
+See docs/RELEASE_NOTES_1.3.27.md and docs/VALIDATION_1.3.27.md.
 The following handoff records the historical migration baseline.
 
 VAOS Mac handoff overlay

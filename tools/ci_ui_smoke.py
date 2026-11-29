@@ -204,6 +204,7 @@ def main() -> int:
         common_env.update(
             {
                 "VAOS_DATA_DIR": str(data_dir),
+                "VAOS_DATASETS_DIR": str(data_dir / "datasets"),
                 "MODEL_DIR": str(data_dir / "models"),
                 "YOLO_CONFIG_DIR": str(data_dir / "ultralytics"),
                 "OBJECT_DETECTOR_DEVICE": "cpu",

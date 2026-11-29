@@ -1,6 +1,6 @@
 # VAOS configuration and environment reference
 
-> Current release: **1.3.24**. See [release notes](RELEASE_NOTES_1.3.24.md) and [validation](VALIDATION_1.3.24.md). Earlier dated assessments below remain historical; current storage and API/MCP changes are documented in [storage](STORAGE.md), [sample management](SAMPLE_STORAGE.md) and [feature contracts](API_MCP_FEATURES.md).
+> Current release: **1.3.27**. See [release notes](RELEASE_NOTES_1.3.27.md) and [validation](VALIDATION_1.3.27.md). Earlier dated assessments below remain historical; current storage and API/MCP changes are documented in [storage](STORAGE.md), [sample management](SAMPLE_STORAGE.md) and [feature contracts](API_MCP_FEATURES.md).
 
 This is the source-of-truth guide to environment variables read by the application, included launchers, production Compose files and optional CLI/MCP processes. Settings stored in the VAOS database are managed in the interface and are not environment variables. Never commit real passwords, tokens, private keys or `production.env`.
 

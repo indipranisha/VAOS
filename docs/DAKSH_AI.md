@@ -1,4 +1,4 @@
-# Daksh-AI — VAOS 1.3.3 stable
+# Daksh-AI — VAOS 1.3.27
 
 Daksh-AI is VAOS's local training adviser, supervisor and calibration manager. It provides conservative recommendations immediately and uses validated LightGBM predictors after sufficient measurements and explicit promotion. No pretrained universally accurate adviser is bundled.
 
@@ -107,3 +107,7 @@ Historical numeric records are stored separately from measured benchmarks. The b
 ## Dense Settings and unavailable backends (source 1.3.9)
 
 The engine row, policy, advanced resource settings, calibration, schedules and history controls remain visible. Space is reduced through tighter field/group padding, smaller gaps and responsive side-by-side field layouts rather than collapsed groups. HTTP 404 means the running backend lacks the adviser routes; it does not mean the engine is stopped. Controls remain disabled and the page shows the running version/restart guidance. Finish active training before restarting VAOS, then use Refresh Daksh status or reload Settings. Network errors offer retry, and history failures are shown within their own section. Engine commands display pending state until the request and a fresh status read complete.
+
+## Runtime upgrade provenance
+
+Ultralytics 8.4.220 is the new installation/build pin. Calibration and adviser signatures include library versions; historical records remain stored while incompatible old-runtime predictions fall back to heuristics. Recalibrate after a safe environment upgrade. See [compatibility evidence](ULTRALYTICS_UPGRADE_8.4.220.md). Never replace the environment of an active job merely to publish a release.
