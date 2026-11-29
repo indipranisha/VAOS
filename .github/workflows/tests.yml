@@ -51,7 +51,7 @@ jobs:
             python -m unittest discover -s tests -p test_observability_store.py -k durable_counter_upsert -v
             if ($LASTEXITCODE -ne 0) { throw "Concurrent counter regression failed on iteration $_" }
           }
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Run adviser and class-distribution JavaScript tests
@@ -113,7 +113,7 @@ jobs:
         run: |
           python -m pip install -r requirements-dev.txt
           python -m pip install -r requirements-ui-test.txt
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Install pinned accessibility audit tools
