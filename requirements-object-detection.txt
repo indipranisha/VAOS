@@ -1,21 +1,21 @@
-matplotlib>=3.3.0
-pillow>=7.1.2
-PyYAML>=5.3.1
-requests>=2.23.0
-scipy>=1.4.1
-psutil>=5.8.0
-polars>=0.20.0
+matplotlib>=3.10.9
+pillow>=12.3.0
+PyYAML>=6.0.4
+requests>=2.34.2
+scipy>=1.15.3
+psutil>=7.2.2
+polars>=2.0.0
 # Ultralytics is installed with --no-deps so it cannot replace VAOS's
 # opencv-contrib-python-headless package with a competing cv2 distribution.
 # Keep its other runtime dependencies explicit here (Ultralytics 8.4.220).
-ultralytics-thop>=2.2.4
-nvidia-ml-py>=12.0.0
+ultralytics-thop>=2.2.5
+nvidia-ml-py>=13.615.71
 ultralytics-platform>=0.1.102; python_version >= "3.11"
-tqdm>=4.64
-pandas>=1.1,<4.0
-seaborn>=0.11
-py-cpuinfo>=5.0
-filelock>=3.12
-packaging>=20.0
-huggingface_hub>=0.30,<2
-truststore>=0.9
+tqdm>=4.70.1
+pandas>=2.3.3,<4.0
+seaborn>=0.13.2
+py-cpuinfo>=9.0.0
+filelock>=4.1.0
+packaging>=26.4
+huggingface_hub>=2.6.0,<3
+truststore>=0.10.5
