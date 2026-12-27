@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VAOS — Self-hosted video analytics by Prateek Dubey</title>
+<meta name="description" content="Run video analytics on your own hardware. Connect cameras, detect and track objects, review samples and train a custom detector with open-source VAOS.">
+<meta name="theme-color" content="#070e17">
+<link rel="canonical" href="https://vaos.prateekdubey.in/">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<meta property="og:type" content="website">
+<meta property="og:title" content="VAOS — Video analytics on your hardware">
+<meta property="og:description" content="Detect objects, review footage and train your own models with the open-source Video Analytics Operating System.">
+<meta property="og:url" content="https://vaos.prateekdubey.in/">
+<meta property="og:image" content="https://vaos.prateekdubey.in/assets/share.jpg">
+<meta property="og:image:alt" content="VAOS object detection example with a car, auto rickshaw and pedestrian.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="assets/manrope.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="page.js" defer></script>
+</head>
+<body id="top">
+<svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+<symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .6A11.7 11.7 0 0 0 8.3 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7 0-.7 0-.7 1.2.1 1.8 1.3 1.8 1.3 1.1 1.9 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.2-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0c2.2-1.5 3.2-1.2 3.2-1.2.7 1.7.3 2.9.1 3.2.9.8 1.4 1.9 1.4 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.1c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></symbol>
+<symbol id="focus" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="4"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+<symbol id="motion" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 6h8a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h8"/></symbol>
+<symbol id="chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6"/></symbol>
+<symbol id="video" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="#top" aria-label="VAOS home"><img src="assets/vaos.webp" alt="VAOS"></a>
+<nav id="nav" aria-label="Main"><a href="#features">Features</a><a href="#workflow">How it works</a><a href="#setup">Installation</a><a href="#faq">FAQ</a></nav>
+<a class="btn gh" href="https://github.com/indipranisha/VAOS"><svg><use href="#github"/></svg>GitHub</a>
+<button class="menu" aria-label="Menu" aria-controls="nav" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></header>
+<main id="main">
+<div class="hero"><div class="wrap grid">
+<div class="intro">
+<a class="release" href="https://github.com/indipranisha/VAOS/releases/tag/v1.3.27"><span>v1.3.27</span> Open source · AGPL-3.0</a>
+<h1>Video analytics.<br><em>Your hardware.</em></h1>
+<p>Connect cameras, track objects and train your own detection models. VAOS keeps your video processing and data on your machine.</p>
+<div class="actions"><a class="btn primary" href="#setup"><svg><use href="#download"/></svg>Get VAOS</a><a class="btn" href="https://github.com/indipranisha/VAOS/wiki"><svg><use href="#book"/></svg>Documentation</a></div>
+<div class="platforms"><span><svg viewBox="0 0 20 20"><path d="M1 3 9 2v7H1zm9-1 9-1v8h-9zM1 10h8v7l-8-1zm9 0h9v9l-9-1z"/></svg>Windows</span><span><svg viewBox="0 0 24 24"><path d="M17 1c0 2-1.6 5-4.6 5 0-2.5 2.3-5 4.6-5M21 17c-1 2.8-3 6-5 6-1.3 0-2.3-1-4-1s-2.8 1-4 1c-3.2 0-9-11-4-15 3.6-3 6-.4 8-.4S17 4 20.5 8.5C16 11 17.7 16 21 17"/></svg>macOS</span><span><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" d="M3 4h18v16H3zM7 9l3 3-3 3m6 0h4"/></svg>Linux</span></div>
+</div>
+<div class="viewer" id="viewer">
+<div class="viewer-head"><svg><use href="#video"/></svg>Detection preview <span class="meta">Sample frame</span><button id="expand-btn" aria-label="Expand preview"><svg><use href="#expand"/></svg></button></div>
+<div class="frame">
+<img src="assets/junction.webp" fetchpriority="high" alt="Illustrative street scene with a white car, an auto rickshaw and a pedestrian crossing the road.">
+<div class="boxes" aria-hidden="true"><div class="box car"><b>Car 98%</b></div><div class="box auto"><b>Auto rickshaw 96%</b></div><div class="box person"><b>Person 94%</b></div></div>
+</div>
+<div class="viewer-foot"><span id="count">3 objects</span><button role="switch" aria-checked="true" id="toggle">Show detections <i></i></button></div>
+</div>
+</div></div>
+<dialog aria-label="Expanded detection preview"></dialog>
+<section id="features" aria-label="Features"><div class="wrap features">
+<article><svg><use href="#focus"/></svg><h2>Object detection</h2><p>Identify objects in a camera feed or inspect a saved video frame by frame.</p></article>
+<article><svg><use href="#motion"/></svg><h2>Tracking &amp; events</h2><p>Define a region and record when a count or dwell time crosses your threshold.</p></article>
+<article><svg><use href="#chip"/></svg><h2>Custom training</h2><p>Correct labels, prepare a dataset and fine-tune a detector for your scene.</p></article>
+<article><svg><use href="#shield"/></svg><h2>Local storage</h2><p>Manage samples, model weights and event history on the host you control.</p></article>
+</div></section>
+<section id="workflow" class="wrap section"><div class="tag">How it works</div><h2>From a camera to a custom model</h2>
+<div class="workflow"><div class="steps">
+<details name="walk" open><summary>Connect a camera</summary><p>Create a private camera link in the Control Room. Open it on an authorized device, grant camera access and check the feed status. For recorded footage, use Video Review.</p></details>
+<details name="walk"><summary>Review detections</summary><p>Open Detection to approve, correct or reject sample crops. Compare current labels with the historical class counts from your saved model before preparing a dataset.</p></details>
+<details name="walk"><summary>Train and evaluate</summary><p>Choose the dataset, device and epoch count in ML Training. Follow loss and validation metrics over time, then test the updated detector on footage it hasn’t seen.</p></details>
+</div><div class="illustration">
+<div class="example" id="connect"><div class="tag">Camera setup</div><div class="pair"><svg><use href="#video"/></svg><span></span><svg><use href="#chip"/></svg><span></span><svg><use href="#focus"/></svg></div><div class="pair labels"><b>Browser</b><b>Local host</b><b>Detection</b></div></div>
+<div class="example" id="review" hidden><div class="tag">Sample review</div><div class="crops"><div><div class="crop c1"></div>Car</div><div><div class="crop c2"></div>Auto rickshaw</div><div><div class="crop c3"></div>Person</div></div></div>
+<div class="example" id="train" hidden><div class="tag">Example training run</div><div class="caption">Whole run <b>92.4%</b></div><progress max="100" value="92.4" aria-label="Whole run"></progress><div class="caption">Epoch 33 of 35 <b>35.2%</b></div><progress max="100" value="35.2" aria-label="Current epoch"></progress></div>
+</div></div></section>
+<section id="setup"><div class="wrap section install"><div><div class="tag">Installation</div><h2>Run VAOS locally</h2><p>Download the v1.3.27 source, extract it and open the project folder. Start with Python 3.12. Object detection and training need additional packages for your hardware.</p>
+<div class="actions"><a href="https://github.com/indipranisha/VAOS/archive/refs/tags/v1.3.27.zip" class="btn primary"><svg><use href="#download"/></svg>Download source (.zip)</a><a class="link" href="https://github.com/indipranisha/VAOS/blob/v1.3.27/docs/INSTALLATION.md">Installation guide</a></div></div>
+<div class="terminal"><div class="tabs" role="group" aria-label="Setup instructions"><button aria-pressed="true">macOS / Linux</button><button aria-pressed="false">Windows</button><button id="copy">Copy</button></div><pre><code>python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python start_vaos.py</code></pre><p id="tip">Run these commands in a terminal to start the local dashboard and camera service.</p><span role="status" id="feedback"></span></div>
+</div></section>
+<section id="faq" class="wrap section faq"><div><div class="tag">FAQ</div><h2>Common questions</h2></div><div>
+<details><summary>Do I need a GPU?</summary><p>VAOS can run on CPU. For larger workloads, it can use NVIDIA CUDA or Apple MPS when your installed runtime reports support. Check the <a href="https://github.com/indipranisha/VAOS/blob/v1.3.27/docs/PLATFORM_SUPPORT.md">platform guide</a> before choosing a device.</p></details>
+<details><summary>What does the preview show?</summary><p>The header uses an AI-generated street scene with illustrative boxes and confidence scores. Toggle the overlay to compare both views. This page never accesses your camera.</p></details>
+<details><summary>Where does my footage go?</summary><p>Camera frames go to your VAOS host for processing. Video Review keeps the original file in your browser and sends sampled frames to the host. Keep private camera links secure and obtain consent before enrolling anyone.</p></details>
+<details><summary>Can I integrate VAOS with other tools?</summary><p>Use the <a href="https://github.com/indipranisha/VAOS/blob/v1.3.27/docs/API.md">REST API</a> or the optional <a href="https://github.com/indipranisha/VAOS/blob/v1.3.27/docs/MCP.md">MCP bridge</a>. You control token permissions, access to sensitive data and approvals for changes in Settings.</p></details>
+<details><summary>Is VAOS open source?</summary><p>Yes. VAOS is available under the <a href="https://github.com/indipranisha/VAOS/blob/v1.3.27/LICENSE">GNU AGPL v3</a>. Models and datasets can have separate terms. You can <a href="https://github.com/indipranisha/VAOS/issues">report an issue</a> or <a href="https://github.com/indipranisha/VAOS/blob/v1.3.27/CONTRIBUTING.md">contribute on GitHub</a>.</p></details>
+</div></section></main>
+<footer><div class="wrap bar"><a href="#top" class="brand" aria-label="VAOS home"><img src="assets/vaos.webp" alt="VAOS"></a><span>Video Analytics Operating System · Created by <a href="https://prateekdubey.in/">Prateek Dubey</a></span><a href="https://github.com/indipranisha/VAOS/releases">Releases</a><a href="https://github.com/indipranisha/VAOS">GitHub</a></div></footer>
+</body></html>
